@@ -1,0 +1,90 @@
+<view class="page">
+  <view class="card" id="form-section">
+    <text class="section-title">{{editingPlanId ? '编辑心愿' : '许个愿吧 ✨'}}</text>
+    <view class="form-item">
+      <text class="label">心愿名称</text>
+      <input class="input" placeholder="例如：新手机" value="{{form.name}}" data-field="name" bindinput="handleInput" />
+    </view>
+    <view class="form-row">
+      <view class="form-item">
+        <text class="label">目标金额</text>
+        <input class="input" type="digit" placeholder="目标金额" value="{{form.targetAmount}}" data-field="targetAmount" bindinput="handleInput" />
+      </view>
+      <view class="form-item">
+        <text class="label">当前已存</text>
+        <input class="input" type="digit" placeholder="默认0" value="{{form.currentAmount}}" data-field="currentAmount" bindinput="handleInput" />
+      </view>
+    </view>
+    <view class="form-item">
+      <text class="label">权重配置（分配比例）</text>
+      <view class="weight-config">
+        <input class="input-inline" type="digit" placeholder="权重" value="{{form.weight}}" data-field="weight" bindinput="handleInput" />
+        <text class="unit">%</text>
+        <text class="weight-tip">权重会自动调整，确保总和为100%</text>
+      </view>
+    </view>
+    <view class="form-item">
+      <text class="label">心愿标签</text>
+      <picker mode="selector" range="{{tagLabels}}" value="{{form.tagIndex}}" bindchange="handleTagChange">
+        <view class="picker">
+          {{tagLabels[form.tagIndex]}}
+        </view>
+      </picker>
+    </view>
+    <view class="form-item">
+      <text class="label">负责人</text>
+      <checkbox-group bindchange="handleOwnerChange">
+        <label class="member-option" wx:for="{{members}}" wx:key="_id">
+          <checkbox value="{{item._id}}" checked="{{form.ownerIds && form.ownerIds.indexOf(item._id) !== -1}}" />
+          {{item.displayName}}（{{item.roleLabel}}）
+        </label>
+      </checkbox-group>
+    </view>
+    <view class="form-item">
+      <text class="label">达成期限</text>
+      <picker mode="date" value="{{form.deadline}}" start="{{today}}" bindchange="handleDeadlineChange">
+        <view class="picker">
+          {{form.deadline || '请选择期限'}}
+        </view>
+      </picker>
+    </view>
+    <view class="form-item">
+      <text class="label">周期存钱计划</text>
+      <view class="savings-plan">
+        <picker mode="selector" range="{{periodLabels}}" value="{{form.periodIndex}}" bindchange="handlePeriodChange">
+          <view class="picker-inline">
+            {{periodLabels[form.periodIndex]}}
+          </view>
+        </picker>
+        <input class="input-inline" type="digit" placeholder="金额" value="{{form.periodicAmount}}" data-field="periodicAmount" bindinput="handleInput" />
+        <text class="unit">元</text>
+      </view>
+      <view class="period-suggestion" wx:if="{{form.periodSuggestion}}">
+        <text class="suggestion-text">💡 {{form.periodSuggestion}}</text>
+      </view>
+    </view>
+    <view class="form-item">
+      <text class="label">备注</text>
+      <textarea class="textarea compact" placeholder="补充说明" value="{{form.note}}" data-field="note" bindinput="handleInput" />
+    </view>
+    <view class="form-actions">
+      <button class="primary-button" bindtap="handleSubmit">{{editingPlanId ? '保存修改' : '添加心愿'}}</button>
+      <button class="ghost-button" bindtap="handleReset">重置</button>
+    </view>
+  </view>
+
+  <view class="card">
+    <text class="section-title">我的心愿清单 📝</text>
+    <block wx:if="{{!loading && plans.length}}">
+      <plan-card
+        wx:for="{{plans}}"
+        wx:key="_id"
+        plan="{{item}}"
+        bind:adjust="handleAdjust"
+        bind:delete="handleDelete"
+      />
+    </block>
+    <view wx:elif="{{loading}}" class="empty">加载中...</view>
+    <view wx:else class="empty">暂无心愿</view>
+  </view>
+</view>

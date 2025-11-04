@@ -1,0 +1,84 @@
+.plan-card {
+  margin-bottom: 24rpx;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.plan-name {
+  font-size: 32rpx;
+  font-weight: 600;
+}
+
+.tags {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 8rpx;
+}
+
+.tag {
+  font-size: 24rpx;
+  color: #52c41a;
+  background: #f6ffed;
+  padding: 4rpx 12rpx;
+  border-radius: 12rpx;
+  border: 1rpx solid #52c41a;
+}
+
+.weight {
+  font-size: 24rpx;
+  color: #1890ff;
+  background: #f0f9ff;
+  padding: 4rpx 12rpx;
+  border-radius: 12rpx;
+  border: 1rpx solid #1890ff;
+}
+
+.actions button {
+  margin-left: 8rpx;
+}
+
+.actions .danger {
+  color: #ff4d4f;
+}
+
+.progress-block {
+  margin: 24rpx 0;
+}
+
+.progress-bar {
+  height: 12rpx;
+  border-radius: 12rpx;
+  background-color: #f0f2f5;
+  overflow: hidden;
+}
+
+.progress {
+  height: 100%;
+  background: linear-gradient(90deg, #07c160, #34d399);
+}
+
+.progress-text {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 12rpx;
+  font-size: 24rpx;
+  color: #606266;
+}
+
+.meta {
+  font-size: 24rpx;
+  color: #606266;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.weight-info {
+  color: #1890ff;
+  font-size: 22rpx;
+}

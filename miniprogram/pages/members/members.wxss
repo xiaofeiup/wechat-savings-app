@@ -1,0 +1,600 @@
+.page {
+  padding: 32rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 32rpx;
+}
+
+/* 个人信息卡片 */
+.profile-card {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+}
+
+.profile-card .section-title {
+  color: white;
+}
+
+.profile-info {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  margin-top: 24rpx;
+}
+
+.avatar {
+  width: 120rpx;
+  height: 120rpx;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 48rpx;
+  font-weight: 600;
+  color: white;
+}
+
+.profile-info .info {
+  flex: 1;
+}
+
+.profile-info .input {
+  background: rgba(255, 255, 255, 0.1);
+  border: 2rpx solid rgba(255, 255, 255, 0.3);
+  color: white;
+  margin-top: 12rpx;
+}
+
+.profile-info .input::placeholder {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* 团队协作 */
+.team-info {
+  margin-bottom: 24rpx;
+}
+
+.info-item {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-bottom: 12rpx;
+}
+
+.copy-btn {
+  background: #07c160;
+  color: white;
+  border: none;
+}
+
+.tip {
+  font-size: 24rpx;
+  color: #909399;
+  margin-top: 8rpx;
+}
+
+.join-section {
+  margin-top: 24rpx;
+}
+
+.join-form {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 12rpx;
+}
+
+.join-form .input {
+  flex: 1;
+}
+
+/* 团队成员 */
+.member-item {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  padding: 20rpx 0;
+  border-bottom: 2rpx solid #f0f2f5;
+}
+
+.member-item:last-child {
+  border-bottom: none;
+}
+
+.member-avatar {
+  width: 80rpx;
+  height: 80rpx;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #84fab0 0%, #8fd3f4 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32rpx;
+  font-weight: 600;
+  color: white;
+}
+
+.member-info {
+  flex: 1;
+}
+
+.member-name {
+  display: block;
+  font-size: 28rpx;
+  font-weight: 600;
+  margin-bottom: 4rpx;
+}
+
+.member-role {
+  font-size: 24rpx;
+  color: #909399;
+}
+
+.add-member-section {
+  margin-top: 32rpx;
+  padding-top: 32rpx;
+  border-top: 2rpx solid #f0f2f5;
+}
+
+.section-subtitle {
+  font-size: 28rpx;
+  font-weight: 600;
+  margin-bottom: 16rpx;
+  display: block;
+}
+
+/* 设置选项 */
+.settings-list {
+  margin-top: 16rpx;
+}
+
+.setting-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 24rpx 0;
+  border-bottom: 2rpx solid #f0f2f5;
+  font-size: 28rpx;
+}
+
+.setting-item:last-child {
+  border-bottom: none;
+}
+
+.arrow {
+  color: #c0c4cc;
+  font-size: 24rpx;
+}
+
+/* 共用样式 */
+.info-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16rpx;
+}
+
+.code {
+  font-weight: 600;
+  color: #07c160;
+  font-family: monospace;
+  padding: 8rpx 16rpx;
+  background: #f0f9ff;
+  border-radius: 8rpx;
+}
+
+.input,
+.picker {
+  width: 100%;
+  border: 2rpx solid #e4e7ed;
+  border-radius: 12rpx;
+  padding: 18rpx 24rpx;
+  box-sizing: border-box;
+  font-size: 28rpx;
+  line-height: 40rpx;
+  min-height: 80rpx;
+}
+
+.input {
+  height: auto;
+  display: flex;
+  align-items: center;
+}
+
+.input::placeholder {
+  font-size: 28rpx;
+  color: #c0c4cc;
+  line-height: 40rpx;
+}
+
+.form-item {
+  margin-bottom: 24rpx;
+}
+
+.label {
+  display: block;
+  font-size: 26rpx;
+  color: #606266;
+  margin-bottom: 12rpx;
+}
+
+.divider {
+  height: 2rpx;
+  background: #f0f2f5;
+  margin: 24rpx 0;
+}
+
+.form-actions {
+  display: flex;
+  gap: 24rpx;
+}
+
+.empty {
+  text-align: center;
+  color: #909399;
+  padding: 32rpx 0;
+}
+
+/* 标签管理样式 */
+.tag-management-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16rpx;
+}
+
+.add-tag-button {
+  background: #07c160;
+  color: white;
+  border: none;
+  border-radius: 8rpx;
+}
+
+.tag-overview {
+  margin-top: 16rpx;
+}
+
+.tag-stats-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.tag-stats-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20rpx;
+  background: #f8f9fa;
+  border-radius: 12rpx;
+  border: 2rpx solid #e9ecef;
+}
+
+.tag-info {
+  flex: 1;
+}
+
+.tag-name {
+  display: block;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #303133;
+  margin-bottom: 4rpx;
+}
+
+.tag-count {
+  font-size: 24rpx;
+  color: #909399;
+}
+
+.tag-amount {
+  text-align: right;
+}
+
+.tag-total {
+  display: block;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #07c160;
+  margin-bottom: 4rpx;
+}
+
+.tag-progress {
+  font-size: 24rpx;
+  color: #909399;
+}
+
+/* 模态框样式 */
+.modal-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40rpx;
+  box-sizing: border-box;
+}
+
+.modal-dialog {
+  background: white;
+  border-radius: 16rpx;
+  padding: 40rpx;
+  max-height: 85vh;
+  overflow-y: auto;
+  width: calc(100% - 40rpx);
+  max-width: 680rpx;
+  min-width: 600rpx;
+  position: relative;
+}
+
+.tag-management-dialog {
+  max-width: 750rpx;
+  max-height: 90vh;
+  padding: 32rpx;
+}
+
+.modal-title {
+  display: block;
+  font-size: 32rpx;
+  font-weight: 600;
+  text-align: center;
+  margin-bottom: 32rpx;
+  color: #303133;
+}
+
+/* 标签列表样式 */
+.tag-list-section {
+  margin-bottom: 32rpx;
+}
+
+.tag-list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20rpx;
+}
+
+.list-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #303133;
+}
+
+.add-new-tag-btn {
+  background: #07c160;
+  color: white;
+  border: none;
+  border-radius: 8rpx;
+}
+
+.tag-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.tag-item {
+  border: 2rpx solid #e4e7ed;
+  border-radius: 12rpx;
+  padding: 24rpx;
+  background: white;
+  margin-bottom: 16rpx;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.06);
+}
+
+.tag-item-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20rpx;
+}
+
+.tag-item-info {
+  flex: 1;
+  margin-right: 16rpx;
+}
+
+.tag-item-name {
+  display: block;
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #303133;
+  margin-bottom: 8rpx;
+}
+
+.tag-item-plans {
+  font-size: 24rpx;
+  color: #909399;
+}
+
+.tag-item-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  min-width: 120rpx;
+}
+
+.tag-action-btn {
+  border-radius: 8rpx;
+  font-size: 22rpx;
+  padding: 8rpx 16rpx;
+  white-space: nowrap;
+}
+
+.edit-tag-btn {
+  background: #409eff;
+  color: white;
+  border: none;
+}
+
+.delete-tag-btn {
+  background: #f56c6c;
+  color: white;
+  border: none;
+}
+
+/* 标签下的心愿列表 */
+.tag-plans {
+  border-top: 2rpx solid #e4e7ed;
+  padding-top: 16rpx;
+}
+
+.plans-title {
+  font-size: 24rpx;
+  color: #606266;
+  margin-bottom: 12rpx;
+  display: block;
+}
+
+.plan-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.plan-chip {
+  background: #e1f3d8;
+  border: 2rpx solid #b3d8a4;
+  border-radius: 12rpx;
+  padding: 16rpx;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.plan-chip-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.plan-chip-name {
+  font-size: 22rpx;
+  color: #67c23a;
+  font-weight: 600;
+  margin-bottom: 4rpx;
+}
+
+.plan-chip-amount {
+  font-size: 20rpx;
+  color: #85ce61;
+}
+
+.plan-chip-actions {
+  margin-left: 12rpx;
+}
+
+.plan-edit-btn {
+  background: #409eff;
+  color: white;
+  border: none;
+  border-radius: 6rpx;
+  font-size: 20rpx;
+  padding: 6rpx 12rpx;
+}
+
+.plan-name-display {
+  background: #f5f7fa;
+  border: 2rpx solid #e4e7ed;
+  border-radius: 8rpx;
+  padding: 16rpx 20rpx;
+  font-size: 26rpx;
+  color: #606266;
+}
+
+.modal-picker {
+  background: white;
+  border: 2rpx solid #e4e7ed;
+  border-radius: 8rpx;
+  padding: 16rpx 20rpx;
+  font-size: 26rpx;
+  color: #606266;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.modal-picker::after {
+  content: '>';
+  color: #c0c4cc;
+  font-size: 24rpx;
+}
+
+/* 模态框表单样式 */
+.modal-form {
+  margin-bottom: 32rpx;
+}
+
+.modal-form-item {
+  margin-bottom: 24rpx;
+}
+
+.modal-label {
+  display: block;
+  font-size: 26rpx;
+  color: #606266;
+  margin-bottom: 12rpx;
+  font-weight: 600;
+}
+
+.modal-input {
+  width: 100%;
+  border: 2rpx solid #e4e7ed;
+  border-radius: 8rpx;
+  padding: 20rpx 24rpx;
+  box-sizing: border-box;
+  font-size: 28rpx;
+  line-height: 40rpx;
+  background: white;
+  min-height: 88rpx;
+  display: flex;
+  align-items: center;
+}
+
+.modal-input::placeholder {
+  color: #c0c4cc;
+  font-size: 28rpx;
+  line-height: 40rpx;
+}
+
+.tag-form-tip {
+  display: block;
+  font-size: 24rpx;
+  color: #909399;
+  margin-top: 12rpx;
+  line-height: 36rpx;
+  padding: 0 4rpx;
+}
+
+/* 模态框操作按钮 */
+.modal-actions {
+  display: flex;
+  justify-content: center;
+  gap: 24rpx;
+  padding-top: 16rpx;
+  border-top: 2rpx solid #f0f2f5;
+}
+
+.modal-actions .primary-button,
+.modal-actions .ghost-button {
+  min-width: 120rpx;
+  border-radius: 8rpx;
+}
+
+/* 标签提示样式 */
+.default-tag-hint,
+.has-plans-hint {
+  font-size: 20rpx;
+  color: #909399;
+  text-align: center;
+  padding: 4rpx 8rpx;
+  border-radius: 4rpx;
+  background: #f5f7fa;
+}

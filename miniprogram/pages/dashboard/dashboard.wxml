@@ -1,0 +1,405 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="loading">数据加载中...</view>
+
+  <view wx:else>
+    <view class="card">
+      <text class="section-title">我的成就 🏆</text>
+      <view class="headline">
+        <text class="total">¥{{stats.totalSaved}}</text>
+        <text class="sub">累计存款</text>
+      </view>
+      <view class="metrics">
+        <view class="metric">
+          <text class="value">¥{{stats.currentMonth.total}}</text>
+          <text class="label">本月存入</text>
+        </view>
+        <view class="metric">
+          <text class="value">{{stats.planProgress}}</text>
+          <text class="label">已达成心愿</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 预警提醒 -->
+    <view class="card" wx:if="{{stats.alerts && stats.alerts.length}}">
+      <text class="section-title">📢 提醒</text>
+      <view class="alert-item" wx:for="{{stats.alerts}}" wx:key="planId"
+            wx:if="{{item.type === 'near_completion'}}">
+        <text class="alert-message">🎉 {{item.message}}</text>
+      </view>
+      <view class="alert-item warning" wx:for="{{stats.alerts}}" wx:key="planId"
+            wx:if="{{item.type === 'deadline_warning'}}">
+        <text class="alert-message">⚠️ {{item.message}}</text>
+      </view>
+      <view class="alert-item danger" wx:for="{{stats.alerts}}" wx:key="planId"
+            wx:if="{{item.type === 'budget_conflict'}}">
+        <text class="alert-message">💰 {{item.message}}</text>
+      </view>
+    </view>
+
+    <view class="card">
+      <text class="section-title">资金池管理 💰</text>
+      <view class="fund-pool-section">
+        <view class="fund-pool-balance">
+          <text class="balance-amount">¥{{fundPoolDetails.balance || 0}}</text>
+          <text class="balance-label">可用余额</text>
+        </view>
+        <view class="fund-pool-actions">
+          <button
+            class="inject-button"
+            size="mini"
+            bindtap="showFundInjection"
+            wx:if="{{fundPoolDetails.balance > 0}}">注入心愿</button>
+        </view>
+      </view>
+      <view class="fund-pool-info">
+        <text class="info-text">💡 心愿调整减少的金额会自动转入资金池，可用于注入其他心愿</text>
+      </view>
+      <view class="fund-sources" wx:if="{{fundPoolDetails.balance > 0}}">
+        <text class="sources-title">资金来源</text>
+        <view class="source-item">
+          <text class="source-label">心愿调整转入</text>
+          <text class="source-amount">¥{{fundPoolDetails.sources.wishAdjustments || 0}}</text>
+        </view>
+        <view class="source-item">
+          <text class="source-label">直接存入</text>
+          <text class="source-amount">¥{{fundPoolDetails.sources.directDeposits || 0}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
+      <text class="section-title">心愿进度</text>
+      <block wx:if="{{plans.length}}">
+        <plan-card
+          wx:for="{{plans}}"
+          wx:key="_id"
+          plan="{{item}}"
+          bind:adjust="handleAdjust"
+          bind:delete="handleDelete"
+        />
+      </block>
+      <view wx:else class="empty">暂无心愿，快去添加吧</view>
+    </view>
+
+
+    <view class="card">
+      <text class="section-title">团队贡献 👥</text>
+      <view class="contribution">
+        <canvas
+          canvas-id="contributionPie"
+          class="contribution-canvas"
+          style="width: 200px; height: 200px;"
+          width="200"
+          height="200"
+        ></canvas>
+        <view class="contribution-legend">
+          <block wx:if="{{memberContributions.length}}">
+            <view class="legend-item" wx:for="{{memberContributions}}" wx:key="memberId">
+              <view class="legend-dot" style="background-color: {{contributionColors[index]}}"></view>
+              <view class="legend-info">
+                <text class="legend-name">{{item.memberName}}</text>
+                <text class="legend-value">¥{{item.total}} · {{item.percentage}}%</text>
+              </view>
+            </view>
+          </block>
+          <view wx:else class="empty">暂无成员贡献数据</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="trend-header">
+        <text class="section-title">存钱趋势 📈</text>
+        <view class="header-controls">
+          <!-- 显示模式选择器 -->
+          <view class="display-mode-selector">
+            <view class="current-mode" bindtap="toggleDisplayModeSelector">
+              <text class="mode-text">
+                {{displayMode === 'chart' ? '曲线图' : displayMode === 'bar' ? '柱状图' : '明细图'}}
+              </text>
+              <text class="mode-arrow {{showDisplayModeSelector ? 'active' : ''}}">▼</text>
+            </view>
+            <view class="mode-options {{showDisplayModeSelector ? 'show' : ''}}" catchtap="noop">
+              <view class="mode-option {{displayMode === 'chart' ? 'active' : ''}}" data-mode="chart" bindtap="selectDisplayMode">
+                曲线图
+              </view>
+              <view class="mode-option {{displayMode === 'bar' ? 'active' : ''}}" data-mode="bar" bindtap="selectDisplayMode">
+                柱状图
+              </view>
+              <view class="mode-option {{displayMode === 'detail' ? 'active' : ''}}" data-mode="detail" bindtap="selectDisplayMode">
+                明细图
+              </view>
+            </view>
+          </view>
+
+          <!-- 时间范围选择器 -->
+          <view class="time-range-selector">
+            <view class="current-range" bindtap="toggleTimeRangeSelector">
+              <text class="range-text">
+                {{selectedTimeRange === 'weekly' ? '周度' :
+                  selectedTimeRange === 'monthly' ? '月度' :
+                  selectedTimeRange === 'quarterly' ? '季度' :
+                  selectedTimeRange === 'yearly' ? '年度' : '自定义'}}
+              </text>
+              <text class="range-arrow {{showTimeRangeSelector ? 'active' : ''}}">▼</text>
+            </view>
+            <view class="range-options {{showTimeRangeSelector ? 'show' : ''}}" catchtap="noop">
+              <view class="range-option {{selectedTimeRange === 'weekly' ? 'active' : ''}}"
+                    data-range="weekly" bindtap="selectTimeRange">周度</view>
+              <view class="range-option {{selectedTimeRange === 'monthly' ? 'active' : ''}}"
+                    data-range="monthly" bindtap="selectTimeRange">月度</view>
+              <view class="range-option {{selectedTimeRange === 'quarterly' ? 'active' : ''}}"
+                    data-range="quarterly" bindtap="selectTimeRange">季度</view>
+              <view class="range-option {{selectedTimeRange === 'yearly' ? 'active' : ''}}"
+                    data-range="yearly" bindtap="selectTimeRange">年度</view>
+              <view class="range-option {{selectedTimeRange === 'custom' ? 'active' : ''}}"
+                    data-range="custom" bindtap="selectTimeRange">自定义区间</view>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 图表控制工具栏 -->
+      <view wx:if="{{displayMode === 'chart' || displayMode === 'bar'}}" class="chart-controls">
+        <view class="chart-pagination">
+          <button class="chart-btn {{chartRange.start > 0 ? '' : 'disabled'}}"
+                  size="mini"
+                  bindtap="onChartPrev"
+                  disabled="{{chartRange.start <= 0}}">上一页</button>
+          <text class="chart-info">{{chartRange.start + 1}}-{{chartRange.end}} / {{chartRange.total}}</text>
+          <button class="chart-btn {{chartRange.end < chartRange.total ? '' : 'disabled'}}"
+                  size="mini"
+                  bindtap="onChartNext"
+                  disabled="{{chartRange.end >= chartRange.total}}">下一页</button>
+        </view>
+        <view class="chart-settings">
+          <view class="setting-item">
+            <text class="setting-label">显示数量:</text>
+            <picker mode="selector"
+                    range="{{['5个','7个','10个','15个','20个']}}"
+                    value="{{chartPageSize === 5 ? 0 : chartPageSize === 7 ? 1 : chartPageSize === 10 ? 2 : chartPageSize === 15 ? 3 : 4}}"
+                    bindchange="onPageSizeChange">
+              <text class="setting-value">{{chartPageSize}}个</text>
+            </picker>
+          </view>
+        </view>
+      </view>
+
+      <!-- 曲线图显示 -->
+      <view wx:if="{{displayMode === 'chart'}}" class="chart-container">
+        <canvas
+          canvas-id="trendChart"
+          class="trend-canvas"
+          style="width: 300px; height: 280px;"
+          width="300"
+          height="280"
+        ></canvas>
+      </view>
+
+      <!-- 柱状图显示 -->
+      <view wx:elif="{{displayMode === 'bar'}}" class="chart-container">
+        <canvas
+          canvas-id="trendChart"
+          class="trend-canvas"
+          style="width: 300px; height: 280px;"
+          width="300"
+          height="280"
+        ></canvas>
+      </view>
+
+      <!-- 明细图显示 -->
+      <view wx:else class="series {{trendType === 'weekly' ? '' : 'monthly'}}">
+        <view class="series-item {{item.isCurrent ? 'current-period' : ''}}" wx:for="{{currentTrendData}}" wx:key="index">
+          <text class="series-label">{{item.label}}</text>
+          <text class="series-value">¥{{item.total}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
+      <text class="section-title">最近存款记录</text>
+      <block wx:if="{{recentDeposits.length}}">
+        <view class="log-item-wrapper" wx:for="{{recentDeposits}}" wx:key="_id">
+          <view class="log-item-container"
+                style="transform: translateX({{item.offsetX || 0}}rpx)"
+                data-index="{{index}}"
+                bindtouchstart="handleTouchStart"
+                bindtouchmove="handleTouchMove"
+                bindtouchend="handleTouchEnd">
+            <view class="log-item">
+              <view class="log-header">
+                <!-- 资金池转移记录显示为0，其他正常显示 -->
+                <text class="log-amount {{item.isFundPoolTransfer ? 'transfer-amount' : ''}}">
+                  {{item.isFundPoolTransfer ? '¥0' : '+¥' + item.amount}}
+                </text>
+                <view class="log-meta">
+                  <text class="log-user">{{item.memberName}} · {{item.createdAt}}</text>
+                </view>
+              </view>
+              <!-- 只有非资金池转移记录才显示分配详情 -->
+              <view class="log-allocation" wx:for="{{item.allocations}}" wx:key="planId" wx:for-item="allocation" wx:if="{{!item.isFundPoolTransfer}}">
+                <text>{{allocation.planName}}</text>
+                <text>¥{{allocation.amount}}</text>
+              </view>
+              <!-- 资金池转移记录显示特殊说明 -->
+              <view class="fund-transfer-note" wx:if="{{item.isFundPoolTransfer}}">
+                <text class="transfer-note">资金转移（不影响总存款金额）</text>
+              </view>
+            </view>
+          </view>
+          <view class="log-actions" wx:if="{{!item.isFundPoolTransfer}}">
+            <button
+              class="action-btn edit-btn"
+              data-id="{{item._id}}"
+              bindtap="openDepositEditor"
+            >更正</button>
+            <button
+              class="action-btn delete-btn"
+              data-id="{{item._id}}"
+              bindtap="deleteDeposit"
+            >删除</button>
+          </view>
+          <!-- 资金池转移记录不显示编辑删除按钮，或显示不同的操作 -->
+          <view class="log-actions transfer-actions" wx:if="{{item.isFundPoolTransfer}}">
+            <text class="transfer-hint">系统转移记录</text>
+          </view>
+        </view>
+      </block>
+      <view wx:else class="empty">暂无记录</view>
+    </view>
+  </view>
+
+  <view wx:if="{{showDepositEditor}}" class="modal-mask" bindtap="closeDepositEditor">
+    <view class="modal-dialog" catchtap="noop">
+      <text class="modal-title">更正存入记录</text>
+      <view class="modal-form">
+        <view class="modal-form-item">
+          <text class="modal-label">金额</text>
+          <input
+            class="modal-input"
+            type="digit"
+            placeholder="请输入正确金额"
+            value="{{depositForm.amount}}"
+            data-field="amount"
+            bindinput="handleDepositFormInput"
+          />
+        </view>
+        <view class="modal-form-item">
+          <text class="modal-label">备注</text>
+          <input
+            class="modal-input"
+            placeholder="可选备注"
+            value="{{depositForm.note}}"
+            data-field="note"
+            bindinput="handleDepositFormInput"
+          />
+        </view>
+      </view>
+      <view class="modal-actions">
+        <button class="ghost-button" size="mini" bindtap="closeDepositEditor">取消</button>
+        <button
+          class="primary-button"
+          size="mini"
+          bindtap="submitDepositEdit"
+          loading="{{savingDeposit}}"
+          disabled="{{savingDeposit}}"
+        >保存</button>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{showFundInjection}}" class="modal-mask" bindtap="closeFundInjection">
+    <view class="modal-dialog" catchtap="noop">
+      <text class="modal-title">资金池注入</text>
+      <view class="modal-form">
+        <view class="modal-form-item">
+          <text class="modal-label">注入金额</text>
+          <input
+            class="modal-input"
+            type="digit"
+            placeholder="请输入注入金额"
+            value="{{fundInjectionForm.amount}}"
+            data-field="amount"
+            bindinput="handleFundInjectionInput"
+          />
+          <text class="fund-pool-tip">资金池余额：¥{{fundPoolDetails.balance || 0}}</text>
+        </view>
+        <view class="modal-form-item">
+          <text class="modal-label">注入方式</text>
+          <radio-group bindchange="handleInjectionTypeChange">
+            <label class="injection-option">
+              <radio value="plan" checked="{{fundInjectionForm.type === 'plan'}}" />
+              注入到指定心愿
+            </label>
+            <label class="injection-option">
+              <radio value="tag" checked="{{fundInjectionForm.type === 'tag'}}" />
+              注入到指定标签
+            </label>
+          </radio-group>
+        </view>
+        <view class="modal-form-item" wx:if="{{fundInjectionForm.type === 'plan'}}">
+          <text class="modal-label">选择心愿</text>
+          <picker mode="selector" range="{{planNames}}" value="{{fundInjectionForm.planIndex}}" bindchange="handlePlanChange">
+            <view class="picker">{{planNames[fundInjectionForm.planIndex] || '请选择心愿'}}</view>
+          </picker>
+        </view>
+        <view class="modal-form-item" wx:if="{{fundInjectionForm.type === 'tag'}}">
+          <text class="modal-label">选择标签</text>
+          <picker mode="selector" range="{{tagLabels}}" value="{{fundInjectionForm.tagIndex}}" bindchange="handleTagChangeForInjection">
+            <view class="picker">{{tagLabels[fundInjectionForm.tagIndex] || '请选择标签'}}</view>
+          </picker>
+        </view>
+      </view>
+      <view class="modal-actions">
+        <button class="ghost-button" size="mini" bindtap="closeFundInjection">取消</button>
+        <button
+          class="primary-button"
+          size="mini"
+          bindtap="submitFundInjection"
+          loading="{{injecting}}"
+          disabled="{{injecting}}"
+        >注入</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 自定义日期范围选择器 -->
+  <view wx:if="{{showDateRangePicker}}" class="modal-mask" bindtap="closeDateRangePicker">
+    <view class="modal-dialog" catchtap="noop">
+      <text class="modal-title">自定义显示范围</text>
+      <view class="modal-form">
+        <view class="modal-form-item">
+          <text class="modal-label">开始日期</text>
+          <picker mode="date"
+                  value="{{customDateRange.startDate}}"
+                  data-field="startDate"
+                  bindchange="onDateInput">
+            <view class="date-picker">
+              {{customDateRange.startDate || '请选择开始日期'}}
+            </view>
+          </picker>
+        </view>
+        <view class="modal-form-item">
+          <text class="modal-label">结束日期</text>
+          <picker mode="date"
+                  value="{{customDateRange.endDate}}"
+                  data-field="endDate"
+                  bindchange="onDateInput">
+            <view class="date-picker">
+              {{customDateRange.endDate || '请选择结束日期'}}
+            </view>
+          </picker>
+        </view>
+        <view class="modal-form-item">
+          <text class="modal-hint">💡 选择日期范围后将显示该时间段内的数据趋势</text>
+        </view>
+      </view>
+      <view class="modal-actions">
+        <button class="ghost-button" size="mini" bindtap="closeDateRangePicker">取消</button>
+        <button class="primary-button" size="mini" bindtap="applyDateRange">应用</button>
+      </view>
+    </view>
+  </view>
+
+</view>

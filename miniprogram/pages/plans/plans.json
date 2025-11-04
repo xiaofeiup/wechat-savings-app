@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "心愿单",
+  "usingComponents": {
+    "plan-card": "/components/plan-card/plan-card"
+  }
+}

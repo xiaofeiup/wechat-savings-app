@@ -1,0 +1,255 @@
+<view class="page">
+  <!-- 个人信息卡片 -->
+  <view class="card profile-card">
+    <text class="section-title">我的信息 👤</text>
+    <view class="profile-info">
+      <view class="avatar">{{profile.displayName.charAt(0) || '我'}}</view>
+      <view class="info">
+        <view class="info-row">
+          <text class="label">昵称</text>
+          <input class="input" value="{{profile.displayName}}" placeholder="请输入昵称" bindinput="handleProfileInput" />
+        </view>
+        <button class="primary-button" size="mini" bindtap="handleSaveProfile">保存</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 团队协作 -->
+  <view class="card">
+    <text class="section-title">团队协作 🤝</text>
+    <view class="team-info">
+      <view class="info-item">
+        <text class="label">团队代码</text>
+        <text class="code">{{householdId}}</text>
+        <button class="copy-btn" size="mini" bindtap="copyCode">复制</button>
+      </view>
+      <text class="tip">分享此代码邀请好友一起存钱</text>
+    </view>
+
+    <view class="divider"></view>
+
+    <view class="join-section">
+      <text class="label">加入其他团队</text>
+      <view class="join-form">
+        <input class="input" placeholder="输入团队代码" value="{{joinCode}}" bindinput="handleJoinCodeInput" />
+        <button class="ghost-button" size="mini" bindtap="handleJoinHousehold">加入</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 团队成员 -->
+  <view class="card">
+    <text class="section-title">团队成员 👥</text>
+    <block wx:if="{{members.length}}">
+      <view class="member-item" wx:for="{{members}}" wx:key="_id">
+        <view class="member-avatar">{{item.displayName.charAt(0)}}</view>
+        <view class="member-info">
+          <text class="member-name">{{item.displayName}}</text>
+          <text class="member-role">{{item.roleLabel}}</text>
+        </view>
+        <button size="mini" type="warn" bindtap="handleRemove" data-id="{{item._id}}" wx:if="{{item._id !== profile.memberId}}">移除</button>
+      </view>
+    </block>
+    <view wx:else class="empty">还没有团队成员</view>
+
+    <view class="add-member-section">
+      <text class="section-subtitle">添加新成员</text>
+      <view class="form-item">
+        <input class="input" placeholder="成员昵称" value="{{form.displayName}}" data-field="displayName" bindinput="handleInput" />
+      </view>
+      <view class="form-item">
+        <picker mode="selector" range="{{roleLabels}}" value="{{form.roleIndex}}" bindchange="handleRoleChange">
+          <view class="picker">{{roleLabels[form.roleIndex]}}</view>
+        </picker>
+      </view>
+      <view class="form-actions">
+        <button class="primary-button" size="mini" bindtap="handleAddMember">添加</button>
+        <button class="ghost-button" size="mini" bindtap="handleReset">重置</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 标签管理 -->
+  <view class="card">
+    <view class="tag-management-header">
+      <text class="section-title">标签管理 🏷️</text>
+      <button
+        class="add-tag-button"
+        size="mini"
+        bindtap="showTagManagement">
+        管理标签
+      </button>
+    </view>
+    <view class="tag-overview">
+      <view class="tag-stats-grid">
+        <view class="tag-stats-item" wx:for="{{tagStats}}" wx:key="tagValue">
+          <view class="tag-info">
+            <text class="tag-name">{{item.tagLabel}}</text>
+            <text class="tag-count">{{item.planCount}}个心愿</text>
+          </view>
+          <view class="tag-amount">
+            <text class="tag-total">¥{{item.totalAmount}}</text>
+            <text class="tag-progress">{{item.completionRate}}%</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 设置选项 -->
+  <view class="card">
+    <text class="section-title">设置 ⚙️</text>
+    <view class="settings-list">
+      <view class="setting-item" bindtap="showAbout">
+        <text>关于应用</text>
+        <text class="arrow">></text>
+      </view>
+      <view class="setting-item" bindtap="showHelp">
+        <text>使用帮助</text>
+        <text class="arrow">></text>
+      </view>
+      <view class="setting-item" bindtap="clearData">
+        <text>清除缓存</text>
+        <text class="arrow">></text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 标签管理模态框 -->
+  <view wx:if="{{showTagManagement}}" class="modal-mask" bindtap="closeTagManagement">
+    <view class="modal-dialog tag-management-dialog" catchtap="noop">
+      <text class="modal-title">标签管理</text>
+
+      <!-- 标签列表 -->
+      <view class="tag-list-section">
+        <view class="tag-list-header">
+          <text class="list-title">当前标签</text>
+          <button
+            class="add-new-tag-btn"
+            size="mini"
+            bindtap="showAddTagForm">
+            + 新增标签
+          </button>
+        </view>
+
+        <view class="tag-list">
+          <view class="tag-item" wx:for="{{managedTags}}" wx:key="value">
+            <view class="tag-item-content">
+              <view class="tag-item-info">
+                <text class="tag-item-name">{{item.label}}</text>
+                <text class="tag-item-plans">{{item.planCount}}个心愿 · ¥{{item.totalAmount}}</text>
+              </view>
+              <view class="tag-item-actions">
+                <button
+                  class="tag-action-btn edit-tag-btn"
+                  size="mini"
+                  data-tag="{{item}}"
+                  bindtap="editTag"
+                  wx:if="{{!item.isDefault}}">
+                  编辑
+                </button>
+                <button
+                  class="tag-action-btn delete-tag-btn"
+                  size="mini"
+                  data-tag="{{item}}"
+                  bindtap="deleteTag"
+                  wx:if="{{!item.isDefault && item.planCount === 0}}">
+                  删除
+                </button>
+                <view wx:if="{{item.isDefault}}" class="default-tag-hint">默认标签</view>
+                <view wx:elif="{{item.planCount > 0}}" class="has-plans-hint">有{{item.planCount}}个心愿</view>
+              </view>
+            </view>
+
+            <!-- 该标签下的心愿列表 -->
+            <view class="tag-plans" wx:if="{{item.plans && item.plans.length}}">
+              <text class="plans-title">心愿列表：</text>
+              <view class="plan-chips">
+                <view class="plan-chip" wx:for="{{item.plans}}" wx:key="_id" wx:for-item="plan">
+                  <view class="plan-chip-content">
+                    <text class="plan-chip-name">{{plan.name}}</text>
+                    <text class="plan-chip-amount">¥{{plan.currentAmount}}/¥{{plan.targetAmount}}</text>
+                  </view>
+                  <view class="plan-chip-actions">
+                    <button
+                      class="plan-edit-btn"
+                      size="mini"
+                      data-plan="{{plan}}"
+                      data-tag="{{item}}"
+                      bindtap="editPlanTag">
+                      改标签
+                    </button>
+                  </view>
+                </view>
+              </view>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view class="modal-actions">
+        <button class="ghost-button" size="mini" bindtap="closeTagManagement">关闭</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 添加/编辑标签表单 -->
+  <view wx:if="{{showTagForm}}" class="modal-mask" bindtap="closeTagForm">
+    <view class="modal-dialog" catchtap="noop">
+      <text class="modal-title">{{editingTag ? '编辑标签' : '新增标签'}}</text>
+      <view class="modal-form">
+        <view class="modal-form-item">
+          <text class="modal-label">标签名称</text>
+          <input
+            class="modal-input"
+            placeholder="请输入标签名称"
+            value="{{tagForm.label}}"
+            data-field="label"
+            bindinput="handleTagFormInput"
+            maxlength="10"
+          />
+          <text class="tag-form-tip">标签名称最多10个字符，不能与现有标签重复</text>
+        </view>
+      </view>
+      <view class="modal-actions">
+        <button class="ghost-button" size="mini" bindtap="closeTagForm">取消</button>
+        <button
+          class="primary-button"
+          size="mini"
+          bindtap="submitTagForm"
+          loading="{{savingTag}}"
+          disabled="{{savingTag}}"
+        >{{editingTag ? '更新' : '创建'}}</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 心愿标签编辑模态框 -->
+  <view wx:if="{{showPlanTagForm}}" class="modal-mask" bindtap="closePlanTagForm">
+    <view class="modal-dialog" catchtap="noop">
+      <text class="modal-title">修改心愿标签</text>
+      <view class="modal-form">
+        <view class="modal-form-item">
+          <text class="modal-label">心愿名称</text>
+          <view class="plan-name-display">{{editingPlan.name}}</view>
+        </view>
+        <view class="modal-form-item">
+          <text class="modal-label">选择新标签</text>
+          <picker mode="selector" range="{{availableTags}}" range-key="label" value="{{selectedTagIndex}}" bindchange="handleTagChange">
+            <view class="modal-picker">{{availableTags[selectedTagIndex].label}}</view>
+          </picker>
+        </view>
+      </view>
+      <view class="modal-actions">
+        <button class="ghost-button" size="mini" bindtap="closePlanTagForm">取消</button>
+        <button
+          class="primary-button"
+          size="mini"
+          bindtap="submitPlanTagChange"
+          loading="{{savingPlanTag}}"
+          disabled="{{savingPlanTag}}"
+        >确定修改</button>
+      </view>
+    </view>
+  </view>
+</view>

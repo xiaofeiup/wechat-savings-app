@@ -1,0 +1,42 @@
+{
+  "pages": [
+    "pages/dashboard/dashboard",
+    "pages/plans/plans",
+    "pages/allocate/allocate",
+    "pages/members/members"
+  ],
+  "window": {
+    "backgroundTextStyle": "light",
+    "navigationBarBackgroundColor": "#ffffff",
+    "navigationBarTitleText": "心愿存钱",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f7f8fa"
+  },
+  "tabBar": {
+    "color": "#8B9DC3",
+    "selectedColor": "#667eea",
+    "backgroundColor": "#fafbff",
+    "borderStyle": "white",
+    "custom": true,
+    "list": [
+      {
+        "pagePath": "pages/plans/plans",
+        "text": "许个愿"
+      },
+      {
+        "pagePath": "pages/allocate/allocate",
+        "text": "存一笔"
+      },
+      {
+        "pagePath": "pages/dashboard/dashboard",
+        "text": "成就墙"
+      },
+      {
+        "pagePath": "pages/members/members",
+        "text": "我的"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

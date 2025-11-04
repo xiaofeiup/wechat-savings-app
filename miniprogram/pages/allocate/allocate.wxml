@@ -1,0 +1,164 @@
+<view class="page">
+  <view class="card">
+    <text class="section-title">存一笔钱 💰</text>
+    <view class="form-item">
+      <text class="label">存入金额</text>
+      <input class="input" type="digit" placeholder="请输入金额" value="{{form.amount}}" data-field="amount" bindinput="handleInput" />
+    </view>
+    <view class="form-item">
+      <text class="label">存款人</text>
+      <picker mode="selector" range="{{memberLabels}}" value="{{form.memberIndex}}" bindchange="handleMemberChange">
+        <view class="picker">{{memberLabels[form.memberIndex]}}</view>
+      </picker>
+    </view>
+    <view class="form-item">
+      <text class="label">存入类型</text>
+      <radio-group class="type-options" bindchange="handleTypeChange">
+        <label class="type-option" wx:for="{{typeOptions}}" wx:key="value">
+          <radio value="{{item.value}}" checked="{{form.depositType === item.value}}" />
+          {{item.label}}
+        </label>
+      </radio-group>
+    </view>
+    <view class="form-item" wx:if="{{form.depositType === 'tag'}}">
+      <text class="label">分类标签</text>
+      <picker mode="selector" range="{{tagLabels}}" value="{{form.tagIndex}}" bindchange="handleTagChange">
+        <view class="picker">{{tagLabels[form.tagIndex]}}</view>
+      </picker>
+    </view>
+    <view class="form-item">
+      <text class="label">备注</text>
+      <input class="input" placeholder="例如：工资收入" value="{{form.note}}" data-field="note" bindinput="handleInput" />
+    </view>
+    <view class="form-actions">
+      <button class="primary-button" bindtap="handleAllocate">确认存入</button>
+      <button class="ghost-button" bindtap="handleReset">重置</button>
+    </view>
+  </view>
+
+  <view class="card">
+    <text class="section-title">心愿分配预览 🎯</text>
+    <block wx:if="{{plans.length}}">
+      <view class="plan-item" wx:for="{{plans}}" wx:key="_id">
+        <view class="plan-row">
+          <text>{{index + 1}}. {{item.name}}</text>
+          <view class="plan-tags">
+            <text class="tag-label">{{item.tagLabel || '其他'}}</text>
+            <text class="weight-tag">权重 {{item.weight || 0}}%</text>
+          </view>
+        </view>
+        <view class="plan-meta">
+          <text>目标 ¥{{item.targetAmount}}</text>
+          <text>已存 ¥{{item.currentAmount}}</text>
+          <text>剩余 ¥{{item.remainingAmount}}</text>
+        </view>
+      </view>
+    </block>
+    <view wx:else class="empty">暂无心愿</view>
+  </view>
+
+  <view class="card" wx:if="{{planChanges.length}}">
+    <text class="section-title">最近心愿调整记录 📋</text>
+    <view class="change-item" wx:for="{{planChanges}}" wx:key="_id">
+      <view class="change-content">
+        <text class="change-text">{{item.displayText}}</text>
+        <text class="change-time">{{item.createdAt}}</text>
+      </view>
+      <view class="change-amount" wx:if="{{item.changeType === 'amount_decrease'}}">
+        <text class="transfer-amount">+¥{{item.oldAmount - item.newAmount}}</text>
+        <text class="transfer-label">转入资金池</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="card" wx:if="{{allocationResult.allocations.length}}">
+    <text class="section-title">分配结果</text>
+    <view class="result-summary">
+      <text>存入 ¥{{allocationResult.totalAmount}}</text>
+      <text>剩余未分配 ¥{{allocationResult.unallocated}}</text>
+    </view>
+    <view class="allocation-item" wx:for="{{allocationResult.allocations}}" wx:key="planId">
+      <text>{{item.planName}}</text>
+      <text>+¥{{item.amount}}</text>
+    </view>
+  </view>
+
+  <view class="card">
+    <text class="section-title">最近存钱记录 📊</text>
+    <block wx:if="{{recentDeposits.length}}">
+      <view class="log-item-wrapper" wx:for="{{recentDeposits}}" wx:key="_id">
+        <view class="log-item-container"
+              style="transform: translateX({{item.offsetX || 0}}rpx)"
+              data-index="{{index}}"
+              bindtouchstart="handleTouchStart"
+              bindtouchmove="handleTouchMove"
+              bindtouchend="handleTouchEnd">
+          <view class="log-item">
+            <view class="log-header">
+              <text class="log-amount">+¥{{item.amount}}</text>
+              <view class="log-meta">
+                <text class="log-user">{{item.memberName}} · {{item.createdAt}}</text>
+              </view>
+            </view>
+            <view class="log-allocation" wx:for="{{item.allocations}}" wx:key="planId" wx:for-item="allocation">
+              <text>{{allocation.planName}}</text>
+              <text>¥{{allocation.amount}}</text>
+            </view>
+          </view>
+        </view>
+        <view class="log-actions">
+          <button
+            class="action-btn edit-btn"
+            data-id="{{item._id}}"
+            bindtap="openDepositEditor"
+          >更正</button>
+          <button
+            class="action-btn delete-btn"
+            data-id="{{item._id}}"
+            bindtap="deleteDeposit"
+          >删除</button>
+        </view>
+      </view>
+    </block>
+    <view wx:else class="empty">暂无记录</view>
+  </view>
+
+  <view wx:if="{{showDepositEditor}}" class="modal-mask" bindtap="closeDepositEditor">
+    <view class="modal-dialog" catchtap="noop">
+      <text class="modal-title">更正存入记录</text>
+      <view class="modal-form">
+        <view class="modal-form-item">
+          <text class="modal-label">金额</text>
+          <input
+            class="modal-input"
+            type="digit"
+            placeholder="请输入正确金额"
+            value="{{depositForm.amount}}"
+            data-field="amount"
+            bindinput="handleDepositFormInput"
+          />
+        </view>
+        <view class="modal-form-item">
+          <text class="modal-label">备注</text>
+          <input
+            class="modal-input"
+            placeholder="可选备注"
+            value="{{depositForm.note}}"
+            data-field="note"
+            bindinput="handleDepositFormInput"
+          />
+        </view>
+      </view>
+      <view class="modal-actions">
+        <button class="ghost-button" size="mini" bindtap="closeDepositEditor">取消</button>
+        <button
+          class="primary-button"
+          size="mini"
+          bindtap="submitDepositEdit"
+          loading="{{savingDeposit}}"
+          disabled="{{savingDeposit}}"
+        >保存</button>
+      </view>
+    </view>
+  </view>
+</view>

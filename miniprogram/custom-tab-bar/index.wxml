@@ -1,0 +1,18 @@
+<cover-view class="tab-bar">
+  <cover-view
+    wx:for="{{list}}"
+    wx:key="index"
+    class="tab-bar-item {{selected === index ? 'tab-bar-item-active' : ''}}"
+    data-path="{{item.pagePath}}"
+    data-index="{{index}}"
+    bindtap="switchTab"
+  >
+    <cover-view class="tab-bar-icon">{{item.iconData}}</cover-view>
+    <cover-view
+      class="tab-bar-text"
+      style="color: {{selected === index ? selectedColor : color}}"
+    >
+      {{item.text}}
+    </cover-view>
+  </cover-view>
+</cover-view>

@@ -1,0 +1,150 @@
+.page {
+  padding: 32rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 32rpx;
+}
+
+.form-item {
+  margin-bottom: 24rpx;
+}
+
+.form-row {
+  display: flex;
+  gap: 24rpx;
+}
+
+.form-row .form-item {
+  flex: 1;
+}
+
+.label {
+  display: block;
+  font-size: 26rpx;
+  color: #606266;
+  margin-bottom: 12rpx;
+}
+
+.input,
+.picker,
+.textarea {
+  width: 100%;
+  border: 2rpx solid #e4e7ed;
+  border-radius: 12rpx;
+  padding: 18rpx 24rpx;
+  box-sizing: border-box;
+  font-size: 28rpx;
+  line-height: 40rpx;
+  min-height: 80rpx;
+}
+
+.input {
+  height: auto;
+  display: flex;
+  align-items: center;
+}
+
+.input::placeholder {
+  font-size: 28rpx;
+  color: #c0c4cc;
+  line-height: 40rpx;
+}
+
+.picker {
+  background-color: #ffffff;
+}
+
+.textarea {
+  min-height: 160rpx;
+}
+
+.textarea.compact {
+  min-height: 60rpx;
+  max-height: 60rpx;
+}
+
+.member-option {
+  display: flex;
+  align-items: center;
+  padding: 12rpx 0;
+  font-size: 26rpx;
+  color: #303133;
+}
+
+.member-option checkbox {
+  margin-right: 16rpx;
+}
+
+.form-actions {
+  display: flex;
+  gap: 24rpx;
+  margin-top: 24rpx;
+}
+
+.savings-plan {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.picker-inline {
+  flex: 0 0 auto;
+  border: 2rpx solid #e4e7ed;
+  border-radius: 12rpx;
+  padding: 18rpx 24rpx;
+  background-color: #ffffff;
+  font-size: 28rpx;
+  min-width: 120rpx;
+}
+
+.input-inline {
+  flex: 1;
+  border: 2rpx solid #e4e7ed;
+  border-radius: 12rpx;
+  padding: 18rpx 24rpx;
+  font-size: 28rpx;
+  min-height: 80rpx;
+  box-sizing: border-box;
+}
+
+.unit {
+  flex: 0 0 auto;
+  font-size: 28rpx;
+  color: #606266;
+}
+
+.weight-config {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.weight-config .input-inline {
+  flex: 0 0 120rpx;
+}
+
+.weight-tip {
+  flex: 1;
+  font-size: 24rpx;
+  color: #909399;
+}
+
+.period-suggestion {
+  margin-top: 12rpx;
+  padding: 16rpx;
+  background: #f0f9ff;
+  border: 2rpx solid #1890ff;
+  border-radius: 8rpx;
+}
+
+.suggestion-text {
+  font-size: 24rpx;
+  color: #1890ff;
+  line-height: 1.4;
+}
+
+.empty {
+  text-align: center;
+  color: #909399;
+  padding: 32rpx 0;
+}

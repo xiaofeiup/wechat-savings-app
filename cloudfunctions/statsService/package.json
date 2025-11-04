@@ -1,0 +1,10 @@
+{
+  "name": "statsService",
+  "version": "1.0.0",
+  "description": "Cloud functions for statistics",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "latest",
+    "dayjs": "^1.11.10"
+  }
+}

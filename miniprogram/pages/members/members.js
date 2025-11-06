@@ -1,4 +1,5 @@
 const app = getApp();
+const { fetchHouseholdTags } = require('../../utils/tag-helper');
 
 const ensureSession = async () => {
   if (app.globalData && app.globalData.householdId) {
@@ -48,6 +49,23 @@ const defaultForm = () => ({
   roleIndex: 0
 });
 
+const enrichResetRequest = (request, currentMemberId) => {
+  if (!request) {
+    return null;
+  }
+
+  const approvals = Array.isArray(request.approvals) ? request.approvals : [];
+  const pendingMembers = Array.isArray(request.pendingMembers) ? request.pendingMembers : [];
+  const hasApproved = approvals.some((item) => item.memberId === currentMemberId);
+
+  return {
+    ...request,
+    hasApprovedByMe: hasApproved,
+    isInitiator: request.requestedBy === currentMemberId,
+    awaitingCount: pendingMembers.length
+  };
+};
+
 Page({
   data: {
     loading: true,
@@ -75,9 +93,204 @@ Page({
     editingPlan: null,
     availableTags: [],
     selectedTagIndex: 0,
-    savingPlanTag: false
+    savingPlanTag: false,
+    // 重置流程相关
+    resetRequest: null,
+    resetLoading: false,
+    initiatingReset: false,
+    approvingReset: false,
+    cancelingReset: false
   },
 
+  async fetchResetStatus() {
+    try {
+      this.setData({ resetLoading: true });
+      await ensureSession();
+      const { result } = await wx.cloud.callFunction({
+        name: 'planService',
+        data: { action: 'getResetStatus' }
+      });
+
+      const currentMemberId = this.data.profile.memberId;
+      const request = enrichResetRequest(result.request || null, currentMemberId);
+
+      this.setData({
+        resetRequest: request,
+        resetLoading: false
+      });
+    } catch (error) {
+      console.error('获取重置状态失败', error);
+      this.setData({ resetLoading: false });
+    }
+  },
+
+  async initiateReset() {
+    if (this.data.initiatingReset) {
+      return;
+    }
+
+    const { confirm } = await new Promise((resolve) => {
+      wx.showModal({
+        title: '发起重置申请',
+        content: '将发起重置申请，需全体成员同意后才会清除所有心愿和存款记录。确定继续吗？',
+        confirmText: '发起',
+        confirmColor: '#ff4d4f',
+        success: resolve,
+        fail: () => resolve({ confirm: false })
+      });
+    });
+
+    if (!confirm) {
+      return;
+    }
+
+    this.setData({ initiatingReset: true });
+
+    try {
+      const { result } = await wx.cloud.callFunction({
+        name: 'planService',
+        data: { action: 'requestReset' }
+      });
+
+      const currentMemberId = this.data.profile.memberId;
+      const request = enrichResetRequest(result.request || null, currentMemberId);
+
+      this.setData({
+        resetRequest: request
+      });
+
+      if (result.autoCleared) {
+        try {
+          await wx.clearStorage();
+        } catch (error) {
+          console.warn('清除本地缓存失败', error);
+        }
+        wx.showToast({ title: '数据已重置', icon: 'success' });
+        this.loadMembers();
+        this.loadTagData();
+      } else {
+        wx.showToast({ title: '已发起，等待确认', icon: 'none' });
+      }
+    } catch (error) {
+      console.error('发起重置失败', error);
+      wx.showToast({ title: error.message || '发起失败', icon: 'error' });
+    } finally {
+      this.setData({ initiatingReset: false });
+      this.fetchResetStatus();
+    }
+  },
+
+  async approveReset() {
+    const { resetRequest, approvingReset } = this.data;
+    if (approvingReset || !resetRequest || resetRequest.status !== 'pending') {
+      return;
+    }
+
+    if (resetRequest.hasApprovedByMe) {
+      wx.showToast({ title: '你已确认，等待其他成员', icon: 'none' });
+      return;
+    }
+
+    const { confirm } = await new Promise((resolve) => {
+      wx.showModal({
+        title: '确认重置',
+        content: '确认同意清除所有心愿和存款记录吗？此操作完成后无法撤销。',
+        confirmText: '同意',
+        confirmColor: '#ff4d4f',
+        success: resolve,
+        fail: () => resolve({ confirm: false })
+      });
+    });
+
+    if (!confirm) {
+      return;
+    }
+
+    this.setData({ approvingReset: true });
+
+    try {
+      const { result } = await wx.cloud.callFunction({
+        name: 'planService',
+        data: { action: 'approveReset' }
+      });
+
+      const currentMemberId = this.data.profile.memberId;
+      const request = enrichResetRequest(result.request || null, currentMemberId);
+
+      this.setData({
+        resetRequest: request
+      });
+
+      if (result.autoCleared) {
+        try {
+          await wx.clearStorage();
+        } catch (error) {
+          console.warn('清除本地缓存失败', error);
+        }
+        wx.showToast({ title: '数据已重置', icon: 'success' });
+        this.loadMembers();
+        this.loadTagData();
+      } else {
+        wx.showToast({ title: '已确认', icon: 'success' });
+      }
+    } catch (error) {
+      console.error('确认重置失败', error);
+      wx.showToast({ title: error.message || '确认失败', icon: 'error' });
+    } finally {
+      this.setData({ approvingReset: false });
+      this.fetchResetStatus();
+    }
+  },
+
+  async cancelReset() {
+    const { resetRequest, cancelingReset } = this.data;
+    if (cancelingReset || !resetRequest || resetRequest.status !== 'pending') {
+      return;
+    }
+
+    if (!resetRequest.isInitiator) {
+      wx.showToast({ title: '只有发起人可以取消', icon: 'none' });
+      return;
+    }
+
+    const { confirm } = await new Promise((resolve) => {
+      wx.showModal({
+        title: '取消重置申请',
+        content: '确定要取消当前的重置申请吗？',
+        confirmText: '取消申请',
+        success: resolve,
+        fail: () => resolve({ confirm: false })
+      });
+    });
+
+    if (!confirm) {
+      return;
+    }
+
+    this.setData({ cancelingReset: true });
+
+    try {
+      const { result } = await wx.cloud.callFunction({
+        name: 'planService',
+        data: { action: 'cancelReset' }
+      });
+
+      const currentMemberId = this.data.profile.memberId;
+      const request = enrichResetRequest(result.request || null, currentMemberId);
+
+      this.setData({
+        resetRequest: request
+      });
+
+      wx.showToast({ title: '已取消重置申请', icon: 'none' });
+    } catch (error) {
+      console.error('取消重置失败', error);
+      wx.showToast({ title: error.message || '取消失败', icon: 'error' });
+    } finally {
+      this.setData({ cancelingReset: false });
+      this.fetchResetStatus();
+    }
+  },
   onShow() {
     this.loadMembers();
     this.loadTagData();
@@ -105,6 +318,7 @@ Page({
         householdId: result.householdId,
         profile: result.profile || this.data.profile
       });
+      this.fetchResetStatus();
     } catch (error) {
       console.error('加载成员失败', error);
       wx.showToast({ title: '加载失败', icon: 'error' });
@@ -115,31 +329,17 @@ Page({
   // 加载标签数据
   async loadTagData() {
     try {
-      // 获取所有心愿
-      const plansRes = await wx.cloud.callFunction({
-        name: 'planService',
-        data: { action: 'fetchPlans' }
-      });
+      const [plansRes, tagOptions] = await Promise.all([
+        wx.cloud.callFunction({
+          name: 'planService',
+          data: { action: 'fetchPlans' }
+        }),
+        fetchHouseholdTags()
+      ]);
 
       const plans = plansRes.result.plans || [];
 
-      // 从本地存储获取自定义标签
-      const customTags = wx.getStorageSync('customTags') || [];
-
-      // 默认标签
-      const defaultTags = [
-        { value: 'housing', label: '住房' },
-        { value: 'electronics', label: '电子设备' },
-        { value: 'travel', label: '出行' },
-        { value: 'food', label: '餐饮' },
-        { value: 'other', label: '其他' }
-      ];
-
-      // 合并标签
-      const allTags = [...defaultTags, ...customTags];
-
-      // 计算标签统计
-      const tagStats = allTags.map(tag => {
+      const tagStats = tagOptions.map(tag => {
         const tagPlans = plans.filter(plan => plan.tag === tag.value);
         const totalAmount = tagPlans.reduce((sum, plan) => sum + Number(plan.currentAmount || 0), 0);
         const targetAmount = tagPlans.reduce((sum, plan) => sum + Number(plan.targetAmount || 0), 0);
@@ -152,10 +352,9 @@ Page({
           totalAmount: totalAmount.toFixed(2),
           completionRate
         };
-      }).filter(stat => stat.planCount > 0); // 只显示有心愿的标签
+      }).sort((a, b) => b.planCount - a.planCount);
 
-      // 准备管理用的标签数据
-      const managedTags = allTags.map(tag => {
+      const managedTags = tagOptions.map(tag => {
         const tagPlans = plans.filter(plan => plan.tag === tag.value);
         const totalAmount = tagPlans.reduce((sum, plan) => sum + Number(plan.currentAmount || 0), 0);
 
@@ -165,14 +364,13 @@ Page({
           planCount: tagPlans.length,
           totalAmount: totalAmount.toFixed(2),
           plans: tagPlans,
-          isDefault: defaultTags.some(dt => dt.value === tag.value)
+          isDefault: !!tag.isDefault
         };
       });
 
       this.setData({
         tagStats,
-        managedTags,
-        customTags
+        managedTags
       });
     } catch (error) {
       console.error('加载标签数据失败', error);
@@ -452,25 +650,30 @@ Page({
     this.setData({ savingTag: true });
 
     try {
-      let customTags = wx.getStorageSync('customTags') || [];
-
       if (editingTag) {
-        // 编辑标签
-        const index = customTags.findIndex(tag => tag.value === editingTag.value);
-        if (index > -1) {
-          customTags[index].label = labelTrimmed;
-        }
+        await wx.cloud.callFunction({
+          name: 'planService',
+          data: {
+            action: 'updateTag',
+            tag: {
+              label: labelTrimmed,
+              value: editingTag.value,
+              originalValue: editingTag.value
+            }
+          }
+        });
       } else {
-        // 新增标签
-        const newTag = {
-          value: 'custom_' + Date.now(), // 生成唯一标识
-          label: labelTrimmed
-        };
-        customTags.push(newTag);
+        await wx.cloud.callFunction({
+          name: 'planService',
+          data: {
+            action: 'createTag',
+            tag: {
+              label: labelTrimmed,
+              value: `custom_${Date.now()}`
+            }
+          }
+        });
       }
-
-      // 保存到本地存储
-      wx.setStorageSync('customTags', customTags);
 
       wx.showToast({ title: editingTag ? '标签已更新' : '标签已创建' });
 
@@ -482,8 +685,7 @@ Page({
         }
       });
 
-      // 重新加载数据
-      this.loadTagData();
+      await this.loadTagData();
     } catch (error) {
       console.error('保存标签失败', error);
       wx.showToast({ title: '保存失败', icon: 'error' });
@@ -517,15 +719,19 @@ Page({
     if (!confirm) return;
 
     try {
-      let customTags = wx.getStorageSync('customTags') || [];
-      customTags = customTags.filter(t => t.value !== tag.value);
-      wx.setStorageSync('customTags', customTags);
+      await wx.cloud.callFunction({
+        name: 'planService',
+        data: {
+          action: 'deleteTag',
+          tagValue: tag.value
+        }
+      });
 
       wx.showToast({ title: '标签已删除' });
-      this.loadTagData();
+      await this.loadTagData();
     } catch (error) {
       console.error('删除标签失败', error);
-      wx.showToast({ title: '删除失败', icon: 'error' });
+      wx.showToast({ title: error.message || '删除失败', icon: 'error' });
     }
   },
 

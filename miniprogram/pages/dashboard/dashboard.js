@@ -1,4 +1,5 @@
 const app = getApp();
+const { DEFAULT_TAGS, fetchHouseholdTags } = require('../../utils/tag-helper');
 
 const COLOR_PALETTE = ['#07c160', '#36a3f7', '#f56c6c', '#f39c12', '#8d6efc', '#13c2c2', '#909399'];
 
@@ -99,7 +100,8 @@ Page({
       tagIndex: 0
     },
     planNames: [],
-    tagLabels: ['住房', '电子设备', '出行', '餐饮', '其他'],
+    tagLabels: DEFAULT_TAGS.map(item => item.label),
+    tagOptions: DEFAULT_TAGS.slice(),
     injecting: false,
     fundPoolDetails: {
       balance: 0,
@@ -107,7 +109,13 @@ Page({
         wishAdjustments: 0,
         directDeposits: 0
       }
-    }
+    },
+    showFundWithdrawal: false,
+    fundWithdrawalForm: {
+      amount: '',
+      note: ''
+    },
+    withdrawing: false
   },
 
   onShow() {
@@ -128,6 +136,8 @@ Page({
       if (!householdId) {
         throw new Error('未能获取家庭编号');
       }
+
+      const tagPromise = fetchHouseholdTags();
 
       const [plansRes, statsRes] = await Promise.all([
         wx.cloud.callFunction({ name: 'planService', data: { action: 'fetchPlans' } }),
@@ -150,10 +160,14 @@ Page({
         console.log('使用基础资金池信息:', fundPoolDetails);
       }
 
+      const fetchedTagOptions = await tagPromise;
+      const tagOptions = fetchedTagOptions.length ? fetchedTagOptions : DEFAULT_TAGS.slice();
+
       const plans = (plansRes.result.plans || [])
         .map((plan) => ({
           ...plan,
-          ownerNames: Array.isArray(plan.ownerNames) ? plan.ownerNames.join('、') : plan.ownerNames
+          ownerNames: Array.isArray(plan.ownerNames) ? plan.ownerNames.join('、') : plan.ownerNames,
+          tagLabel: tagOptions.find(tag => tag.value === plan.tag)?.label || '其他'
         }))
         .sort((a, b) => Number(b.weight || 0) - Number(a.weight || 0)); // 按权重倒序排列
 
@@ -180,7 +194,9 @@ Page({
         memberContributions,
         contributionColors,
         planNames,
-        fundPoolDetails
+        fundPoolDetails,
+        tagLabels: tagOptions.map(tag => tag.label),
+        tagOptions
       }, () => {
         this.drawContributionPie(memberContributions);
         this.updateTrendData();
@@ -509,12 +525,43 @@ Page({
     if (this.data.injecting) return;
     this.setData({
       showFundInjection: false,
+      injecting: false,
       fundInjectionForm: {
         amount: '',
         type: 'plan',
         planIndex: 0,
         tagIndex: 0
       }
+    });
+  },
+
+  showFundWithdrawal() {
+    this.setData({
+      showFundWithdrawal: true,
+      fundWithdrawalForm: {
+        amount: '',
+        note: ''
+      }
+    });
+  },
+
+  closeFundWithdrawal() {
+    if (this.data.withdrawing) return;
+    this.setData({
+      showFundWithdrawal: false,
+      fundWithdrawalForm: {
+        amount: '',
+        note: ''
+      }
+    });
+  },
+
+  handleFundWithdrawalInput(event) {
+    const { field } = event.currentTarget.dataset;
+    if (!field) return;
+
+    this.setData({
+      [`fundWithdrawalForm.${field}`]: event.detail.value
     });
   },
 
@@ -569,13 +616,16 @@ Page({
       };
 
       if (fundInjectionForm.type === 'plan') {
-        const selectedPlan = plans[fundInjectionForm.planIndex];
+        const safePlanIndex = Math.max(0, Math.min(plans.length - 1, fundInjectionForm.planIndex));
+        const selectedPlan = plans[safePlanIndex];
         if (selectedPlan) {
           actionData.planId = selectedPlan._id;
         }
       } else if (fundInjectionForm.type === 'tag') {
-        const tagOptions = ['housing', 'electronics', 'travel', 'food', 'other'];
-        actionData.tag = tagOptions[fundInjectionForm.tagIndex];
+        const options = this.data.tagOptions || [];
+        const safeTagIndex = Math.max(0, Math.min(options.length - 1, fundInjectionForm.tagIndex));
+        const tagOption = options[safeTagIndex];
+        actionData.tag = tagOption ? tagOption.value : 'other';
       }
 
       await wx.cloud.callFunction({
@@ -613,6 +663,52 @@ Page({
       wx.showToast({ title: '注入失败', icon: 'error' });
     } finally {
       this.setData({ injecting: false });
+    }
+  },
+
+  async submitFundWithdrawal() {
+    if (this.data.withdrawing) return;
+
+    const { fundWithdrawalForm, fundPoolDetails } = this.data;
+    const amount = Number(fundWithdrawalForm.amount);
+
+    if (!amount || amount <= 0) {
+      wx.showToast({ title: '请输入有效金额', icon: 'none' });
+      return;
+    }
+
+    if (amount > Number(fundPoolDetails.balance || 0)) {
+      wx.showToast({ title: '金额超过资金池余额', icon: 'none' });
+      return;
+    }
+
+    this.setData({ withdrawing: true });
+
+    try {
+      await wx.cloud.callFunction({
+        name: 'planService',
+        data: {
+          action: 'withdrawFromFundPool',
+          amount,
+          note: (fundWithdrawalForm.note || '').trim()
+        }
+      });
+
+      wx.showToast({ title: '已转出' });
+      this.setData({
+        showFundWithdrawal: false,
+        fundWithdrawalForm: {
+          amount: '',
+          note: ''
+        }
+      });
+
+      await this.loadDashboard();
+    } catch (error) {
+      console.error('资金池转出失败', error);
+      wx.showToast({ title: error.message || '转出失败', icon: 'error' });
+    } finally {
+      this.setData({ withdrawing: false });
     }
   },
 

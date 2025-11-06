@@ -161,6 +161,95 @@
   border-bottom: none;
 }
 
+.reset-card {
+  background: #fff9f9;
+  border: 2rpx solid #ffe2e2;
+}
+
+.reset-status-text {
+  font-size: 26rpx;
+  color: #909399;
+}
+
+.reset-status-text.success {
+  color: #07c160;
+}
+
+.reset-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+  margin-top: 16rpx;
+}
+
+.reset-tip {
+  font-size: 24rpx;
+  color: #909399;
+  line-height: 1.6;
+}
+
+.danger-button {
+  background: #ff4d4f;
+  color: #ffffff;
+  border: none;
+}
+
+.reset-summary {
+  margin-top: 16rpx;
+  margin-bottom: 20rpx;
+}
+
+.reset-members {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+  margin-bottom: 20rpx;
+}
+
+.reset-member {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16rpx 20rpx;
+  background: #ffffff;
+  border-radius: 16rpx;
+  box-shadow: 0 4rpx 12rpx rgba(255, 77, 79, 0.08);
+}
+
+.reset-member-name {
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.reset-member-status {
+  font-size: 24rpx;
+}
+
+.reset-member-status.approved {
+  color: #07c160;
+}
+
+.reset-member-status.pending {
+  color: #f39c12;
+}
+
+.reset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+  align-items: center;
+}
+
+.reset-hint {
+  font-size: 24rpx;
+  color: #909399;
+}
+
+.reset-card .ghost-button {
+  border-color: #ff4d4f;
+  color: #ff4d4f;
+}
+
 .arrow {
   color: #c0c4cc;
   font-size: 24rpx;
@@ -348,6 +437,17 @@
 }
 
 /* 标签列表样式 */
+.tag-management-scroll {
+  max-height: 60vh;
+  box-sizing: border-box;
+  padding-right: 16rpx;
+}
+
+.tag-management-scroll::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
 .tag-list-section {
   margin-bottom: 32rpx;
 }

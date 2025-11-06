@@ -712,6 +712,12 @@
   gap: 8rpx;
 }
 
+.fund-pool-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
 .balance-amount {
   font-size: 32rpx;
   font-weight: 600;
@@ -724,13 +730,29 @@
 }
 
 .inject-button {
-  background: #1890ff;
-  color: #ffffff;
+  background: linear-gradient(135deg, #07c160 0%, #52c41a 100%);
+  color: white;
   border: none;
-  font-size: 26rpx;
+  border-radius: 24rpx;
+  padding: 16rpx 24rpx;
+  font-size: 28rpx;
+  font-weight: 600;
+  box-shadow: 0 6rpx 16rpx rgba(7, 193, 96, 0.25);
 }
 
-.inject-button::after {
+.withdraw-button {
+  background: linear-gradient(135deg, #ff7875 0%, #ff4d4f 100%);
+  color: white;
+  border: none;
+  border-radius: 24rpx;
+  padding: 16rpx 24rpx;
+  font-size: 28rpx;
+  font-weight: 600;
+  box-shadow: 0 6rpx 16rpx rgba(255, 77, 79, 0.25);
+}
+
+.inject-button::after,
+.withdraw-button::after {
   border: none;
 }
 

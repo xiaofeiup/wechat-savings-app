@@ -50,6 +50,11 @@
             size="mini"
             bindtap="showFundInjection"
             wx:if="{{fundPoolDetails.balance > 0}}">注入心愿</button>
+          <button
+            class="withdraw-button"
+            size="mini"
+            bindtap="showFundWithdrawal"
+            wx:if="{{fundPoolDetails.balance > 0}}">转出</button>
         </view>
       </view>
       <view class="fund-pool-info">
@@ -360,6 +365,46 @@
           loading="{{injecting}}"
           disabled="{{injecting}}"
         >注入</button>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{showFundWithdrawal}}" class="modal-mask" bindtap="closeFundWithdrawal">
+    <view class="modal-dialog" catchtap="noop">
+      <text class="modal-title">资金池转出</text>
+      <view class="modal-form">
+        <view class="modal-form-item">
+          <text class="modal-label">转出金额</text>
+          <input
+            class="modal-input"
+            type="digit"
+            placeholder="请输入转出金额"
+            value="{{fundWithdrawalForm.amount}}"
+            data-field="amount"
+            bindinput="handleFundWithdrawalInput"
+          />
+          <text class="fund-pool-tip">资金池余额：¥{{fundPoolDetails.balance || 0}}</text>
+        </view>
+        <view class="modal-form-item">
+          <text class="modal-label">备注（可选）</text>
+          <input
+            class="modal-input"
+            placeholder="填写备注，例：家庭消费"
+            value="{{fundWithdrawalForm.note}}"
+            data-field="note"
+            bindinput="handleFundWithdrawalInput"
+          />
+        </view>
+      </view>
+      <view class="modal-actions">
+        <button class="ghost-button" size="mini" bindtap="closeFundWithdrawal">取消</button>
+        <button
+          class="primary-button"
+          size="mini"
+          bindtap="submitFundWithdrawal"
+          loading="{{withdrawing}}"
+          disabled="{{withdrawing}}"
+        >转出</button>
       </view>
     </view>
   </view>

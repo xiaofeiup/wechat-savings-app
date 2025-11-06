@@ -115,80 +115,165 @@
     </view>
   </view>
 
+  <!-- 数据重置 -->
+  <view class="card reset-card">
+    <text class="section-title">数据重置 🔄</text>
+
+    <view wx:if="{{resetLoading}}" class="reset-status-text">正在获取重置状态...</view>
+
+    <view wx:elif="{{!resetRequest}}" class="reset-empty">
+      <text class="reset-tip">发起重置需要所有成员确认，完成后会清除所有心愿与存款记录。</text>
+      <button
+        class="danger-button"
+        size="mini"
+        loading="{{initiatingReset}}"
+        bindtap="initiateReset">
+        发起重置申请
+      </button>
+    </view>
+
+    <view wx:else>
+      <view class="reset-summary">
+        <text class="reset-status-text" wx:if="{{resetRequest.status === 'pending'}}">
+          已发起重置，等待 {{resetRequest.awaitingCount}} 位成员确认
+        </text>
+        <text class="reset-status-text success" wx:elif="{{resetRequest.status === 'completed'}}">
+          {{resetRequest.resultMessage || '重置已完成'}}
+        </text>
+        <text class="reset-status-text" wx:elif="{{resetRequest.status === 'cancelled'}}">
+          重置申请已取消
+        </text>
+      </view>
+
+      <view class="reset-members" wx:if="{{resetRequest.requiredMembers && resetRequest.requiredMembers.length}}">
+        <view class="reset-member" wx:for="{{resetRequest.requiredMembers}}" wx:key="memberId">
+          <text class="reset-member-name">{{item.memberName}}</text>
+          <text class="reset-member-status {{item.approved ? 'approved' : 'pending'}}">
+            {{item.approved ? '已同意' : '待确认'}}
+          </text>
+        </view>
+      </view>
+
+      <view class="reset-actions" wx:if="{{resetRequest.status === 'pending'}}">
+        <button
+          class="primary-button"
+          size="mini"
+          bindtap="approveReset"
+          loading="{{approvingReset}}"
+          wx:if="{{!resetRequest.hasApprovedByMe}}">
+          我已同意
+        </button>
+        <view class="reset-hint" wx:else>
+          <text>你已确认，等待其他成员</text>
+        </view>
+        <button
+          class="ghost-button"
+          size="mini"
+          loading="{{cancelingReset}}"
+          bindtap="cancelReset"
+          wx:if="{{resetRequest.isInitiator}}">
+          取消申请
+        </button>
+      </view>
+
+      <view class="reset-actions" wx:elif="{{resetRequest.status === 'completed'}}">
+        <button
+          class="ghost-button"
+          size="mini"
+          bindtap="initiateReset"
+          loading="{{initiatingReset}}">
+          再次发起
+        </button>
+      </view>
+
+      <view class="reset-actions" wx:elif="{{resetRequest.status === 'cancelled'}}">
+        <button
+          class="danger-button"
+          size="mini"
+          bindtap="initiateReset"
+          loading="{{initiatingReset}}">
+          重新发起
+        </button>
+      </view>
+    </view>
+  </view>
+
   <!-- 标签管理模态框 -->
   <view wx:if="{{showTagManagement}}" class="modal-mask" bindtap="closeTagManagement">
-    <view class="modal-dialog tag-management-dialog" catchtap="noop">
-      <text class="modal-title">标签管理</text>
+    <view class="modal-dialog tag-management-dialog" catchtap="noop" catchtouchmove="noop">
+      <scroll-view scroll-y="true" class="tag-management-scroll" enable-flex="true">
+        <text class="modal-title">标签管理</text>
 
-      <!-- 标签列表 -->
-      <view class="tag-list-section">
-        <view class="tag-list-header">
-          <text class="list-title">当前标签</text>
-          <button
-            class="add-new-tag-btn"
-            size="mini"
-            bindtap="showAddTagForm">
-            + 新增标签
-          </button>
-        </view>
+        <!-- 标签列表 -->
+        <view class="tag-list-section">
+          <view class="tag-list-header">
+            <text class="list-title">当前标签</text>
+            <button
+              class="add-new-tag-btn"
+              size="mini"
+              bindtap="showAddTagForm">
+              + 新增标签
+            </button>
+          </view>
 
-        <view class="tag-list">
-          <view class="tag-item" wx:for="{{managedTags}}" wx:key="value">
-            <view class="tag-item-content">
-              <view class="tag-item-info">
-                <text class="tag-item-name">{{item.label}}</text>
-                <text class="tag-item-plans">{{item.planCount}}个心愿 · ¥{{item.totalAmount}}</text>
+          <view class="tag-list">
+            <view class="tag-item" wx:for="{{managedTags}}" wx:key="value">
+              <view class="tag-item-content">
+                <view class="tag-item-info">
+                  <text class="tag-item-name">{{item.label}}</text>
+                  <text class="tag-item-plans">{{item.planCount}}个心愿 · ¥{{item.totalAmount}}</text>
+                </view>
+                <view class="tag-item-actions">
+                  <button
+                    class="tag-action-btn edit-tag-btn"
+                    size="mini"
+                    data-tag="{{item}}"
+                    bindtap="editTag"
+                    wx:if="{{!item.isDefault}}">
+                    编辑
+                  </button>
+                  <button
+                    class="tag-action-btn delete-tag-btn"
+                    size="mini"
+                    data-tag="{{item}}"
+                    bindtap="deleteTag"
+                    wx:if="{{!item.isDefault && item.planCount === 0}}">
+                    删除
+                  </button>
+                  <view wx:if="{{item.isDefault}}" class="default-tag-hint">默认标签</view>
+                  <view wx:elif="{{item.planCount > 0}}" class="has-plans-hint">有{{item.planCount}}个心愿</view>
+                </view>
               </view>
-              <view class="tag-item-actions">
-                <button
-                  class="tag-action-btn edit-tag-btn"
-                  size="mini"
-                  data-tag="{{item}}"
-                  bindtap="editTag"
-                  wx:if="{{!item.isDefault}}">
-                  编辑
-                </button>
-                <button
-                  class="tag-action-btn delete-tag-btn"
-                  size="mini"
-                  data-tag="{{item}}"
-                  bindtap="deleteTag"
-                  wx:if="{{!item.isDefault && item.planCount === 0}}">
-                  删除
-                </button>
-                <view wx:if="{{item.isDefault}}" class="default-tag-hint">默认标签</view>
-                <view wx:elif="{{item.planCount > 0}}" class="has-plans-hint">有{{item.planCount}}个心愿</view>
-              </view>
-            </view>
 
-            <!-- 该标签下的心愿列表 -->
-            <view class="tag-plans" wx:if="{{item.plans && item.plans.length}}">
-              <text class="plans-title">心愿列表：</text>
-              <view class="plan-chips">
-                <view class="plan-chip" wx:for="{{item.plans}}" wx:key="_id" wx:for-item="plan">
-                  <view class="plan-chip-content">
-                    <text class="plan-chip-name">{{plan.name}}</text>
-                    <text class="plan-chip-amount">¥{{plan.currentAmount}}/¥{{plan.targetAmount}}</text>
-                  </view>
-                  <view class="plan-chip-actions">
-                    <button
-                      class="plan-edit-btn"
-                      size="mini"
-                      data-plan="{{plan}}"
-                      data-tag="{{item}}"
-                      bindtap="editPlanTag">
-                      改标签
-                    </button>
+              <!-- 该标签下的心愿列表 -->
+              <view class="tag-plans" wx:if="{{item.plans && item.plans.length}}">
+                <text class="plans-title">心愿列表：</text>
+                <view class="plan-chips">
+                  <view class="plan-chip" wx:for="{{item.plans}}" wx:key="_id" wx:for-item="plan">
+                    <view class="plan-chip-content">
+                      <text class="plan-chip-name">{{plan.name}}</text>
+                      <text class="plan-chip-amount">¥{{plan.currentAmount}}/¥{{plan.targetAmount}}</text>
+                    </view>
+                    <view class="plan-chip-actions">
+                      <button
+                        class="plan-edit-btn"
+                        size="mini"
+                        data-plan="{{plan}}"
+                        data-tag="{{item}}"
+                        bindtap="editPlanTag">
+                        改标签
+                      </button>
+                    </view>
                   </view>
                 </view>
               </view>
             </view>
           </view>
         </view>
-      </view>
+      </scroll-view>
 
       <view class="modal-actions">
-        <button class="ghost-button" size="mini" bindtap="closeTagManagement">关闭</button>
+        <button class="primary-button" size="mini" bindtap="closeTagManagement">保存</button>
       </view>
     </view>
   </view>

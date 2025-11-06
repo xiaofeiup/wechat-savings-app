@@ -12,7 +12,8 @@ const COLLECTIONS = {
   DEPOSITS: 'deposits',
   FUND_POOL: 'fund_pool',
   PLAN_CHANGES: 'plan_changes',
-  TAGS: 'tags'
+  TAGS: 'tags',
+  RESET_REQUESTS: 'reset_requests'
 };
 
 const ROLE_LABELS = {
@@ -147,6 +148,183 @@ const removeMemberFromPlans = async (householdId, memberId) => {
   }
 };
 
+const clearHouseholdData = async (householdId) => {
+  try {
+    console.log('开始清除用户数据:', householdId);
+
+    const collections = [
+      { name: COLLECTIONS.PLANS, desc: '心愿' },
+      { name: COLLECTIONS.DEPOSITS, desc: '存款记录' },
+      { name: COLLECTIONS.FUND_POOL, desc: '资金池' },
+      { name: COLLECTIONS.PLAN_CHANGES, desc: '心愿变更记录' },
+      { name: COLLECTIONS.TAGS, desc: '自定义标签' },
+      { name: COLLECTIONS.MEMBERS, desc: '成员' }
+    ];
+
+    let totalDeleted = 0;
+
+    for (const collectionInfo of collections) {
+      try {
+        const collection = db.collection(collectionInfo.name);
+        let hasMore = true;
+
+        while (hasMore) {
+          const { data } = await collection
+            .where({ householdId })
+            .limit(20)
+            .get();
+
+          if (data.length === 0) {
+            hasMore = false;
+            break;
+          }
+
+          const deletePromises = data.map((item) => collection.doc(item._id).remove());
+          await Promise.all(deletePromises);
+
+          totalDeleted += data.length;
+          console.log(`已删除 ${collectionInfo.desc} ${data.length} 条记录`);
+        }
+      } catch (error) {
+        if (error.errCode === -502005 || (error.message && error.message.includes('collection not exists'))) {
+          console.log(`集合 ${collectionInfo.desc} 不存在，跳过`);
+          continue;
+        }
+        throw error;
+      }
+    }
+
+    console.log(`✅ 数据清除完成，共删除 ${totalDeleted} 条记录`);
+
+    return {
+      success: true,
+      message: `已清除 ${totalDeleted} 条记录`,
+      deletedCount: totalDeleted
+    };
+
+  } catch (error) {
+    console.error('❌ 清除数据失败:', error);
+    throw new Error(`清除数据失败: ${error.message}`);
+  }
+};
+
+const getLatestResetRequest = async (householdId) => {
+  const collection = db.collection(COLLECTIONS.RESET_REQUESTS);
+
+  try {
+    const { data } = await collection
+      .where({ householdId })
+      .orderBy('createdAt', 'desc')
+      .limit(1)
+      .get();
+
+    return data.length ? data[0] : null;
+  } catch (error) {
+    if (error.errCode === -502005 || (error.message && error.message.includes('collection not exists'))) {
+      return null;
+    }
+    throw error;
+  }
+};
+
+const decorateResetRequest = (request, members) => {
+  if (!request) {
+    return null;
+  }
+
+  const memberMap = new Map(members.map((item) => [item._id, item]));
+  const snapshotMap = new Map(
+    (request.requiredMembersSnapshot || []).map((item) => [item.memberId, item])
+  );
+  const approvals = Array.isArray(request.approvals) ? request.approvals : [];
+  const approvalMap = new Map(approvals.map((item) => [item.memberId, item]));
+  const requiredIds = Array.isArray(request.requiredMemberIds) ? request.requiredMemberIds : [];
+
+  const requiredMembers = requiredIds.map((memberId) => {
+    const memberInfo = memberMap.get(memberId) || snapshotMap.get(memberId) || {};
+    const approval = approvalMap.get(memberId);
+    const safeId = memberId ? String(memberId) : '';
+    const suffix = safeId.length > 4 ? safeId.slice(-4) : safeId;
+    return {
+      memberId,
+      memberName: memberInfo.displayName || approval?.memberName || (suffix ? `成员${suffix}` : '成员'),
+      approved: !!approval,
+      approvedAt: approval?.approvedAt || null
+    };
+  });
+
+  const pendingMembers = requiredMembers.filter((item) => !item.approved);
+
+  return {
+    ...request,
+    approvals: approvals.map((item) => ({
+      ...item,
+      memberName:
+        item.memberName ||
+        memberMap.get(item.memberId)?.displayName ||
+        snapshotMap.get(item.memberId)?.displayName ||
+        (() => {
+          const safeId = item.memberId ? String(item.memberId) : '';
+          const suffix = safeId.length > 4 ? safeId.slice(-4) : safeId;
+          return suffix ? `成员${suffix}` : '成员';
+        })()
+    })),
+    requiredMembers,
+    pendingMembers
+  };
+};
+
+const maybeCompleteReset = async (request, members) => {
+  if (!request || request.status !== 'pending') {
+    return {
+      request,
+      completed: request ? request.status === 'completed' : false,
+      clearResult: request?.clearResult || null
+    };
+  }
+
+  const collection = db.collection(COLLECTIONS.RESET_REQUESTS);
+  const approvalIds = new Set((request.approvals || []).map((item) => item.memberId));
+  const requiredIds = Array.isArray(request.requiredMemberIds) ? request.requiredMemberIds : [];
+  const memberIdSet = new Set(members.map((item) => item._id));
+
+  const effectiveRequiredIds = requiredIds.filter((id) => memberIdSet.has(id));
+  const baseline = effectiveRequiredIds.length ? effectiveRequiredIds : requiredIds;
+
+  const allApproved = baseline.every((id) => approvalIds.has(id));
+
+  if (!allApproved) {
+    return { request, completed: false, clearResult: null };
+  }
+
+  const clearResult = await clearHouseholdData(request.householdId);
+  const now = getServerDate();
+
+  const updatePayload = {
+    status: 'completed',
+    updatedAt: now,
+    completedAt: now,
+    resultMessage: clearResult.message,
+    deletedCount: clearResult.deletedCount || 0,
+    clearResult
+  };
+
+  await collection.doc(request._id).update({
+    data: updatePayload
+  });
+
+  const updatedRequest = {
+    ...request,
+    ...updatePayload
+  };
+
+  return {
+    request: updatedRequest,
+    completed: true,
+    clearResult
+  };
+};
+
 // 资金池管理函数 - 使用现有的deposits集合计算资金池余额
 const getFundPool = async (householdId) => {
   try {
@@ -165,7 +343,7 @@ const getFundPool = async (householdId) => {
     const withdrawals = await depositsCollection
       .where({
         householdId: householdId,
-        depositType: 'fund_injection'
+        depositType: _.in(['fund_injection', 'fund_withdrawal'])
       })
       .get();
 
@@ -1253,6 +1431,41 @@ exports.main = async (event) => {
       };
     }
 
+    case 'withdrawFromFundPool': {
+      const { amount, note } = event;
+      const numericAmount = Number(amount);
+
+      if (!numericAmount || numericAmount <= 0) {
+        throw new Error('转出金额必须大于0');
+      }
+
+      const fundPool = await getFundPool(user.householdId);
+      if (numericAmount > Number(fundPool.balance || 0)) {
+        throw new Error('资金池余额不足');
+      }
+
+      await db.collection(COLLECTIONS.DEPOSITS).add({
+        data: {
+          householdId: user.householdId,
+          memberId: member ? member._id : '',
+          amount: numericAmount,
+          note: note ? `资金池转出：${note}` : '资金池转出',
+          tag: 'other',
+          depositType: 'fund_withdrawal',
+          allocations: [],
+          isFundPoolTransfer: false,
+          createdAt: getServerDate()
+        }
+      });
+
+      const updatedFundPool = await getFundPool(user.householdId);
+
+      return {
+        success: true,
+        balance: updatedFundPool.balance
+      };
+    }
+
     case 'fetchPlanChanges': {
       try {
         const collection = db.collection(COLLECTIONS.PLAN_CHANGES);
@@ -1506,6 +1719,180 @@ exports.main = async (event) => {
 
       await Promise.all(promises);
       return { message: '默认标签初始化完成' };
+    }
+
+    case 'getResetStatus': {
+      const members = await getHouseholdMembers(user.householdId);
+      const request = await getLatestResetRequest(user.householdId);
+
+      return {
+        request: decorateResetRequest(request, members),
+        members
+      };
+    }
+
+    case 'requestReset': {
+      const members = await getHouseholdMembers(user.householdId);
+      if (!members.length) {
+        throw new Error('暂无团队成员，无法发起重置');
+      }
+
+      const collection = db.collection(COLLECTIONS.RESET_REQUESTS);
+      const now = getServerDate();
+      const memberId = member._id;
+
+      let request = await getLatestResetRequest(user.householdId);
+
+      if (request && request.status === 'pending') {
+        const approvals = Array.isArray(request.approvals) ? request.approvals.slice() : [];
+        const alreadyApproved = approvals.some((item) => item.memberId === memberId);
+        if (!alreadyApproved) {
+          approvals.push({
+            memberId,
+            memberName: member.displayName,
+            approvedAt: now
+          });
+          await collection.doc(request._id).update({
+            data: {
+              approvals,
+              updatedAt: now
+            }
+          });
+          request.approvals = approvals;
+          request.updatedAt = now;
+        }
+      } else {
+        const requiredMemberIds = members.map((item) => item._id);
+        const approvals = [{
+          memberId,
+          memberName: member.displayName,
+          approvedAt: now
+        }];
+
+        const payload = {
+          householdId: user.householdId,
+          status: 'pending',
+          requestedBy: memberId,
+          requestedByName: member.displayName,
+          approvals,
+          requiredMemberIds,
+          requiredMembersSnapshot: members.map((item) => ({
+            memberId: item._id,
+            displayName: item.displayName
+          })),
+          createdAt: now,
+          updatedAt: now
+        };
+
+        let addRes;
+        try {
+          addRes = await collection.add({ data: payload });
+        } catch (error) {
+          if (error.errCode === -502005 || (error.message && error.message.includes('collection not exists'))) {
+            try {
+              await db.createCollection(COLLECTIONS.RESET_REQUESTS);
+            } catch (createError) {
+              if (createError && createError.errCode !== -502006 && createError.errCode !== -502008) {
+                console.warn('创建重置申请集合时出现警告:', createError);
+              }
+            }
+            addRes = await collection.add({ data: payload });
+          } else {
+            throw error;
+          }
+        }
+        request = { _id: addRes._id, ...payload };
+      }
+
+      const completion = await maybeCompleteReset(request, members);
+
+      return {
+        request: decorateResetRequest(completion.request, members),
+        autoCleared: completion.completed,
+        clearResult: completion.clearResult || null
+      };
+    }
+
+    case 'approveReset': {
+      const existingRequest = await getLatestResetRequest(user.householdId);
+      if (!existingRequest || existingRequest.status !== 'pending') {
+        throw new Error('当前没有待确认的重置申请');
+      }
+
+      const members = await getHouseholdMembers(user.householdId);
+      const collection = db.collection(COLLECTIONS.RESET_REQUESTS);
+      const now = getServerDate();
+      const memberId = member._id;
+
+      const approvals = Array.isArray(existingRequest.approvals)
+        ? existingRequest.approvals.slice()
+        : [];
+
+      const alreadyApproved = approvals.some((item) => item.memberId === memberId);
+      if (!alreadyApproved) {
+        approvals.push({
+          memberId,
+          memberName: member.displayName,
+          approvedAt: now
+        });
+        await collection.doc(existingRequest._id).update({
+          data: {
+            approvals,
+            updatedAt: now
+          }
+        });
+        existingRequest.approvals = approvals;
+        existingRequest.updatedAt = now;
+      }
+
+      const completion = await maybeCompleteReset(existingRequest, members);
+
+      return {
+        request: decorateResetRequest(completion.request, members),
+        autoCleared: completion.completed,
+        clearResult: completion.clearResult || null
+      };
+    }
+
+    case 'cancelReset': {
+      const request = await getLatestResetRequest(user.householdId);
+      if (!request || request.status !== 'pending') {
+        throw new Error('当前没有可以取消的重置申请');
+      }
+
+      if (request.requestedBy !== member._id) {
+        throw new Error('只有发起人可以取消重置申请');
+      }
+
+      const collection = db.collection(COLLECTIONS.RESET_REQUESTS);
+      const now = getServerDate();
+      await collection.doc(request._id).update({
+        data: {
+          status: 'cancelled',
+          updatedAt: now,
+          cancelledAt: now,
+          cancelledBy: member._id,
+          cancelledByName: member.displayName
+        }
+      });
+
+      const members = await getHouseholdMembers(user.householdId);
+      const updatedRequest = {
+        ...request,
+        status: 'cancelled',
+        updatedAt: now,
+        cancelledAt: now,
+        cancelledBy: member._id,
+        cancelledByName: member.displayName
+      };
+
+      return {
+        request: decorateResetRequest(updatedRequest, members)
+      };
+    }
+
+    case 'clearAllData': {
+      throw new Error('请通过重置申请流程发起清除操作');
     }
 
     default:

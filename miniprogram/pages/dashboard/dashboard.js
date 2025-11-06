@@ -76,7 +76,7 @@ Page({
       end: 0,
       total: 0
     },
-    chartPageSize: 7, // 默认显示7个数据点
+    chartPageSize: 10, // 默认显示10个数据点，预览间距更紧凑
     showDateRangePicker: false,
     customDateRange: {
       startDate: '',
@@ -115,7 +115,9 @@ Page({
       amount: '',
       note: ''
     },
-    withdrawing: false
+    withdrawing: false,
+    showFullScreenChart: false,
+    fullScreenChartWidth: 750
   },
 
   onShow() {
@@ -465,7 +467,7 @@ Page({
   },
 
   updateTrendData() {
-    const { stats, trendType } = this.data;
+    const { stats, trendType, chartPageSize } = this.data;
     let allTrendData = [];
 
     switch (trendType) {
@@ -485,15 +487,42 @@ Page({
         allTrendData = stats.weekly || [];
     }
 
-    // 初始化图表区间
     const total = allTrendData.length;
-    const pageSize = this.data.chartPageSize;
-    const end = Math.min(total, pageSize);
+
+    if (!total) {
+      this.setData({
+        currentTrendData: [],
+        chartRange: { start: 0, end: 0, total: 0 },
+        allTrendData: []
+      });
+      return;
+    }
+
+    const desiredCount = Math.min(total, chartPageSize || 7);
+
+    // 找当前周期；没有就用最后一条
+    let currentIndex = allTrendData.findIndex(item => item && item.isCurrent);
+    if (currentIndex === -1) {
+      currentIndex = total - 1;
+    }
+
+    // 先尝试以当前周期为右边界
+    let start = Math.max(0, currentIndex - desiredCount + 1);
+    let end = Math.min(total, start + desiredCount);
+
+    // 若当前周期不在选区最右侧，向右补齐
+    if (end - 1 < currentIndex) {
+      const shift = currentIndex - (end - 1);
+      end = Math.min(total, end + shift);
+      start = Math.max(0, end - desiredCount);
+    }
+
+    const currentTrendData = allTrendData.slice(start, end);
 
     this.setData({
-      currentTrendData: allTrendData.slice(0, end),
+      currentTrendData: currentTrendData,
       chartRange: {
-        start: 0,
+        start: start,
         end: end,
         total: total
       },
@@ -800,16 +829,27 @@ Page({
   // 绘制曲线图
   drawLineChart() {
     const ctx = wx.createCanvasContext('trendChart');
-    const canvasWidth = 300;
-    const canvasHeight = 280; // 增加高度
-    const padding = 50; // 增加边距为纵坐标留空间
+    const canvasWidth = 380;
+    const canvasHeight = 280; // 从450降低到280
+    const padding = 25; // 减少padding
+    const bottomSpace = 25; // 为横坐标标签留出空间
     const chartWidth = canvasWidth - padding * 2;
-    const chartHeight = canvasHeight - padding * 2 - 30;
+    const chartHeight = canvasHeight - padding - bottomSpace - 15;
 
     ctx.clearRect(0, 0, canvasWidth, canvasHeight);
 
     const data = this.data.currentTrendData;
     if (!data.length) return;
+
+    // 预览图紧凑布局：从坐标轴原点开始，充分利用图表宽度
+    const maxSpacing = 50; // 最大间距
+    const minSpacing = 25; // 最小间距，保证紧凑
+
+    let actualSpacing = data.length <= 1 ? 0 : chartWidth / Math.max(1, data.length - 1);
+    actualSpacing = Math.max(minSpacing, Math.min(maxSpacing, actualSpacing));
+
+    // 第一个点从坐标轴原点开始
+    const baseX = padding;
 
     // 获取最大值和最小值用于缩放
     const values = data.map(item => Number(item.total) || 0);
@@ -825,16 +865,16 @@ Page({
     ctx.beginPath();
     // Y轴
     ctx.moveTo(padding, padding);
-    ctx.lineTo(padding, canvasHeight - padding - 30);
+    ctx.lineTo(padding, canvasHeight - bottomSpace - 20);
     // X轴
-    ctx.lineTo(canvasWidth - padding, canvasHeight - padding - 30);
+    ctx.lineTo(canvasWidth - padding, canvasHeight - bottomSpace - 20);
     ctx.stroke();
 
     // 绘制纵坐标刻度和标签
     const yTicks = 5;
     for (let i = 0; i <= yTicks; i++) {
       const value = minValue + (valueRange * i) / yTicks;
-      const y = canvasHeight - padding - 30 - ((value - minValue) * chartHeight) / valueRange;
+      const y = canvasHeight - bottomSpace - 20 - ((value - minValue) * chartHeight) / valueRange;
 
       // 绘制刻度线
       ctx.setStrokeStyle('#f0f0f0');
@@ -848,74 +888,98 @@ Page({
       ctx.setFillStyle('#666666');
       ctx.setFontSize(10);
       ctx.setTextAlign('right');
-      ctx.fillText(this.formatValue(value), padding - 5, y + 3);
+      ctx.setTextBaseline('middle');
+      ctx.fillText(this.formatValue(value), padding - 5, y);
     }
 
-    // 绘制数据点和连线
+    // 先绘制连线 - 当前周期紧贴右边
     ctx.setStrokeStyle('#07c160');
     ctx.setLineWidth(2);
     ctx.beginPath();
 
-    // 计算标签显示策略
-    const maxLabels = Math.floor(chartWidth / 60);
-    const labelStep = Math.max(1, Math.ceil(data.length / maxLabels));
-
     data.forEach((item, index) => {
       const value = Number(item.total) || 0;
-      const x = data.length > 1
-        ? padding + (index * chartWidth) / (data.length - 1)
-        : padding + chartWidth / 2;
-      const y = canvasHeight - padding - 30 - ((value - minValue) * chartHeight) / valueRange;
+      const x = data.length === 1
+        ? canvasWidth - padding
+        : baseX + actualSpacing * index;
+      const y = canvasHeight - bottomSpace - 20 - ((value - minValue) * chartHeight) / valueRange;
 
       if (index === 0) {
         ctx.moveTo(x, y);
       } else {
         ctx.lineTo(x, y);
       }
+    });
+    ctx.stroke();
+
+    // 再绘制数据点和标签
+    data.forEach((item, index) => {
+      const value = Number(item.total) || 0;
+      const x = data.length === 1
+        ? canvasWidth - padding
+        : baseX + actualSpacing * index;
+      const y = canvasHeight - bottomSpace - 20 - ((value - minValue) * chartHeight) / valueRange;
 
       // 绘制数据点
       ctx.setFillStyle('#07c160');
       ctx.beginPath();
-      ctx.arc(x, y, 4, 0, Math.PI * 2);
+      ctx.arc(x, y, 3, 0, Math.PI * 2);
       ctx.fill();
 
-      // 显示数据值
-      ctx.setFillStyle('#07c160');
-      ctx.setFontSize(9);
-      ctx.setTextAlign('center');
-      ctx.fillText(this.formatValue(value), x, y - 8);
-
-      // 只显示部分横坐标标签以避免重叠
-      if (index % labelStep === 0 || index === data.length - 1) {
-        const labelY = canvasHeight - padding + 15;
-        ctx.setFillStyle('#666666');
-        ctx.setFontSize(9);
+      // 显示数据值 - 只在间距足够时显示
+      if (actualSpacing > 35) {
+        ctx.setFillStyle('#07c160');
+        ctx.setFontSize(8);
         ctx.setTextAlign('center');
-        let labelText = item.label || `${index + 1}`;
-        if (labelText.length > 6) {
-          labelText = labelText.substring(0, 5) + '...';
-        }
-        ctx.fillText(labelText, x, labelY);
+        ctx.setTextBaseline('bottom');
+        ctx.fillText(this.formatValue(value), x, y - 6);
       }
+
+      // 绘制横坐标标签 - 显示在坐标轴下方，保留完整信息
+      ctx.setFillStyle('#666666');
+      ctx.setFontSize(8);
+      ctx.setTextAlign('center');
+      ctx.setTextBaseline('top');
+      let labelText = item.label || `${index + 1}`;
+      // 只去掉汉字，保留完整的时间信息
+      if (labelText.includes('第') && labelText.includes('周')) {
+        labelText = labelText.replace('第', '').replace('周', '');
+      } else if (labelText.includes('-')) {
+        // 对于月度数据，只显示月份
+        const parts = labelText.split('-');
+        labelText = parts.length > 1 ? parts[1] : labelText;
+      }
+      // 不进行进一步的简化，保留季度等完整信息
+      ctx.fillText(labelText, x, canvasHeight - bottomSpace - 15);
     });
 
-    ctx.stroke();
     ctx.draw();
   },
 
   // 绘制柱状图
   drawBarChart() {
     const ctx = wx.createCanvasContext('trendChart');
-    const canvasWidth = 300;
-    const canvasHeight = 280; // 增加高度
-    const padding = 50; // 增加边距为纵坐标留空间
+    const canvasWidth = 380;
+    const canvasHeight = 280; // 从450降低到280
+    const padding = 25; // 减少padding
+    const bottomSpace = 25; // 为横坐标标签留出空间
     const chartWidth = canvasWidth - padding * 2;
-    const chartHeight = canvasHeight - padding * 2 - 30;
+    const chartHeight = canvasHeight - padding - bottomSpace - 15;
 
     ctx.clearRect(0, 0, canvasWidth, canvasHeight);
 
     const data = this.data.currentTrendData;
     if (!data.length) return;
+
+    // 预览图紧凑布局：从坐标轴原点开始，充分利用图表宽度
+    const maxSpacing = 50; // 最大间距
+    const minSpacing = 25; // 最小间距，保证紧凑
+
+    let centerSpacing = data.length <= 1 ? 0 : chartWidth / Math.max(1, data.length - 1);
+    centerSpacing = Math.max(minSpacing, Math.min(maxSpacing, centerSpacing));
+
+    // 第一个柱子从坐标轴原点开始
+    const baseX = padding;
 
     // 获取最大值和最小值用于缩放
     const values = data.map(item => Number(item.total) || 0);
@@ -931,16 +995,16 @@ Page({
     ctx.beginPath();
     // Y轴
     ctx.moveTo(padding, padding);
-    ctx.lineTo(padding, canvasHeight - padding - 30);
+    ctx.lineTo(padding, canvasHeight - bottomSpace - 20);
     // X轴
-    ctx.lineTo(canvasWidth - padding, canvasHeight - padding - 30);
+    ctx.lineTo(canvasWidth - padding, canvasHeight - bottomSpace - 20);
     ctx.stroke();
 
     // 绘制纵坐标刻度和标签
     const yTicks = 5;
     for (let i = 0; i <= yTicks; i++) {
       const value = minValue + (valueRange * i) / yTicks;
-      const y = canvasHeight - padding - 30 - ((value - minValue) * chartHeight) / valueRange;
+      const y = canvasHeight - bottomSpace - 20 - ((value - minValue) * chartHeight) / valueRange;
 
       // 绘制刻度线
       ctx.setStrokeStyle('#f0f0f0');
@@ -954,46 +1018,54 @@ Page({
       ctx.setFillStyle('#666666');
       ctx.setFontSize(10);
       ctx.setTextAlign('right');
-      ctx.fillText(this.formatValue(value), padding - 5, y + 3);
+      ctx.setTextBaseline('middle');
+      ctx.fillText(this.formatValue(value), padding - 5, y);
     }
 
-    const barWidth = Math.max(10, chartWidth / data.length * 0.6);
-    const barSpacing = chartWidth / data.length * 0.4;
-
-    // 计算标签显示策略
-    const maxLabels = Math.floor(chartWidth / 50);
-    const labelStep = Math.max(1, Math.ceil(data.length / maxLabels));
+    const totalBars = data.length;
 
     data.forEach((item, index) => {
       const value = Number(item.total) || 0;
       const barHeight = ((value - minValue) * chartHeight) / valueRange;
-      const x = padding + index * (barWidth + barSpacing) + barSpacing / 2;
-      const y = canvasHeight - padding - 30 - barHeight;
+
+      const centerX = totalBars === 1
+        ? canvasWidth - padding - 10 // 留一点内边距
+        : baseX + centerSpacing * index;
+      const barWidth = Math.max(8, centerSpacing ? Math.min(30, centerSpacing * 0.7) : 20);
+      const x = totalBars === 1 ? canvasWidth - padding - barWidth : centerX - barWidth / 2;
+
+      const y = canvasHeight - bottomSpace - 20 - barHeight;
 
       // 绘制柱子
       ctx.setFillStyle('#07c160');
       ctx.fillRect(x, y, barWidth, barHeight);
 
-      // 显示数据值
-      ctx.setFillStyle('#07c160');
-      ctx.setFontSize(9);
-      ctx.setTextAlign('center');
-      ctx.fillText(this.formatValue(value), x + barWidth / 2, y - 5);
-
-      // 只显示部分横坐标标签以避免重叠
-      if (index % labelStep === 0 || index === data.length - 1) {
-        const labelX = x + barWidth / 2;
-        const labelY = canvasHeight - padding + 15;
-
-        ctx.setFillStyle('#666666');
-        ctx.setFontSize(9);
+      // 显示数据值 - 只在柱子足够宽时显示
+      if (barWidth > 12) {
+        ctx.setFillStyle('#07c160');
+        ctx.setFontSize(8);
         ctx.setTextAlign('center');
-        let labelText = item.label || `${index + 1}`;
-        if (labelText.length > 6) {
-          labelText = labelText.substring(0, 5) + '...';
-        }
-        ctx.fillText(labelText, labelX, labelY);
+        ctx.setTextBaseline('bottom');
+        ctx.fillText(this.formatValue(value), x + barWidth / 2, y - 3);
       }
+
+      // 绘制横坐标标签 - 显示在坐标轴下方，保留完整信息
+      ctx.setFillStyle('#666666');
+      ctx.setFontSize(8);
+      ctx.setTextAlign('center');
+      ctx.setTextBaseline('top');
+      let labelText = item.label || `${index + 1}`;
+      // 只去掉汉字，保留完整的时间信息
+      if (labelText.includes('第') && labelText.includes('周')) {
+        labelText = labelText.replace('第', '').replace('周', '');
+      } else if (labelText.includes('-')) {
+        // 对于月度数据，只显示月份
+        const parts = labelText.split('-');
+        labelText = parts.length > 1 ? parts[1] : labelText;
+      }
+      // 不进行进一步的简化，保留季度等完整信息
+      const labelX = totalBars === 1 ? x + barWidth / 2 : Math.min(centerX, canvasWidth - padding);
+      ctx.fillText(labelText, labelX, canvasHeight - bottomSpace - 15);
     });
 
     ctx.draw();
@@ -1163,6 +1235,203 @@ Page({
         icon: 'error'
       });
     }
+  },
+
+  // 显示全屏图表
+  showFullScreenChart() {
+    const { allTrendData, displayMode } = this.data;
+
+    // 计算全屏图表宽度，优化数据点间距
+    const dataCount = allTrendData ? allTrendData.length : 7;
+    const minWidth = 750; // 最小宽度
+    const pointWidth = dataCount <= 7 ? 80 : dataCount <= 12 ? 60 : 50; // 根据数据量调整间距
+    const calculatedWidth = Math.max(minWidth, dataCount * pointWidth + 160); // 加160为左右边距
+
+    this.setData({
+      showFullScreenChart: true,
+      fullScreenChartWidth: calculatedWidth,
+      currentTrendData: allTrendData || this.data.currentTrendData
+    }, () => {
+      // 绘制全屏图表
+      setTimeout(() => {
+        this.drawFullScreenChart(displayMode);
+      }, 100);
+    });
+  },
+
+  // 隐藏全屏图表
+  hideFullScreenChart() {
+    this.setData({
+      showFullScreenChart: false
+    });
+  },
+
+  // 绘制全屏图表
+  drawFullScreenChart(mode = 'chart') {
+    const ctx = wx.createCanvasContext('fullscreenTrendChart');
+    const data = this.data.currentTrendData;
+
+    // 根据数据量动态调整画布宽度和间距
+    const dataCount = data.length;
+    const minSpacing = 50; // 最小点间距
+    const maxSpacing = 80; // 最大点间距
+    const optimalSpacing = Math.max(minSpacing, Math.min(maxSpacing, 60)); // 优化后的间距
+
+    const padding = 50;
+    const canvasWidth = Math.max(500, dataCount * optimalSpacing + padding * 2);
+    const canvasHeight = 400;
+    const chartWidth = canvasWidth - padding * 2;
+    const chartHeight = canvasHeight - padding * 2 - 40;
+
+    // 更新fullScreenChartWidth以匹配计算出的宽度
+    this.setData({ fullScreenChartWidth: canvasWidth });
+
+    ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+
+    if (!data.length) return;
+
+    // 获取最大值和最小值用于缩放
+    const values = data.map(item => Number(item.total) || 0);
+    const maxValue = Math.max(...values);
+    const minValue = Math.min(...values);
+    const valueRange = maxValue - minValue || 1;
+
+    if (maxValue === 0) return;
+
+    // 绘制坐标轴
+    ctx.setStrokeStyle('#e4e7ed');
+    ctx.setLineWidth(2);
+    ctx.beginPath();
+    // Y轴
+    ctx.moveTo(padding, padding);
+    ctx.lineTo(padding, canvasHeight - padding - 50);
+    // X轴
+    ctx.lineTo(canvasWidth - padding, canvasHeight - padding - 50);
+    ctx.stroke();
+
+    // 绘制纵坐标刻度和标签
+    const yTicks = 6;
+    for (let i = 0; i <= yTicks; i++) {
+      const value = minValue + (valueRange * i) / yTicks;
+      const y = canvasHeight - padding - 50 - ((value - minValue) * chartHeight) / valueRange;
+
+      // 绘制刻度线
+      ctx.setStrokeStyle('#f0f0f0');
+      ctx.setLineWidth(1);
+      ctx.beginPath();
+      ctx.moveTo(padding, y);
+      ctx.lineTo(canvasWidth - padding, y);
+      ctx.stroke();
+
+      // 绘制纵坐标标签
+      ctx.setFillStyle('#666666');
+      ctx.setFontSize(14);
+      ctx.setTextAlign('right');
+      ctx.setTextBaseline('middle');
+      ctx.fillText(this.formatValue(value), padding - 8, y);
+    }
+
+    if (mode === 'bar') {
+      // 绘制柱状图 - 使用紧凑布局
+      const totalBars = data.length;
+      const availableWidth = chartWidth - 20;
+      const barWidth = Math.max(12, availableWidth / totalBars * 0.75);
+      const barSpacing = (availableWidth - barWidth * totalBars) / (totalBars + 1);
+
+      data.forEach((item, index) => {
+        const value = Number(item.total) || 0;
+        const barHeight = ((value - minValue) * chartHeight) / valueRange;
+        const x = padding + 10 + barSpacing + index * (barWidth + barSpacing);
+        const y = canvasHeight - padding - 40 - barHeight;
+
+        // 绘制柱子
+        ctx.setFillStyle('#07c160');
+        ctx.fillRect(x, y, barWidth, barHeight);
+
+        // 显示数据值
+        ctx.setFillStyle('#07c160');
+        ctx.setFontSize(12);
+        ctx.setTextAlign('center');
+        ctx.setTextBaseline('bottom');
+        ctx.fillText(this.formatValue(value), x + barWidth / 2, y - 8);
+
+        // 绘制横坐标标签
+        ctx.setFillStyle('#666666');
+        ctx.setFontSize(11);
+        ctx.setTextAlign('center');
+        ctx.setTextBaseline('top');
+        let labelText = item.label || `${index + 1}`;
+        // 简化标签显示，去掉"第"和"周"字
+        if (labelText.includes('第') && labelText.includes('周')) {
+          labelText = labelText.replace('第', '').replace('周', '');
+        } else if (labelText.includes('-')) {
+          // 对于月度数据，只显示月份
+          const parts = labelText.split('-');
+          labelText = parts.length > 1 ? parts[1] : labelText;
+        }
+        ctx.fillText(labelText, x + barWidth / 2, canvasHeight - padding - 25);
+      });
+    } else {
+      // 绘制曲线图 - 先绘制连线，使用优化的间距
+      ctx.setStrokeStyle('#07c160');
+      ctx.setLineWidth(3);
+      ctx.beginPath();
+
+      data.forEach((item, index) => {
+        const value = Number(item.total) || 0;
+        const x = data.length > 1
+          ? padding + (index * chartWidth) / (data.length - 1)
+          : padding + chartWidth / 2;
+        const y = canvasHeight - padding - 50 - ((value - minValue) * chartHeight) / valueRange;
+
+        if (index === 0) {
+          ctx.moveTo(x, y);
+        } else {
+          ctx.lineTo(x, y);
+        }
+      });
+      ctx.stroke();
+
+      // 再绘制数据点和标签
+      data.forEach((item, index) => {
+        const value = Number(item.total) || 0;
+        const x = data.length > 1
+          ? padding + (index * chartWidth) / (data.length - 1)
+          : padding + chartWidth / 2;
+        const y = canvasHeight - padding - 50 - ((value - minValue) * chartHeight) / valueRange;
+
+        // 绘制数据点
+        ctx.setFillStyle('#07c160');
+        ctx.beginPath();
+        ctx.arc(x, y, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 显示数据值
+        ctx.setFillStyle('#07c160');
+        ctx.setFontSize(12);
+        ctx.setTextAlign('center');
+        ctx.setTextBaseline('bottom');
+        ctx.fillText(this.formatValue(value), x, y - 12);
+
+        // 绘制横坐标标签
+        ctx.setFillStyle('#666666');
+        ctx.setFontSize(11);
+        ctx.setTextAlign('center');
+        ctx.setTextBaseline('top');
+        let labelText = item.label || `${index + 1}`;
+        // 简化标签显示，去掉"第"和"周"字
+        if (labelText.includes('第') && labelText.includes('周')) {
+          labelText = labelText.replace('第', '').replace('周', '');
+        } else if (labelText.includes('-')) {
+          // 对于月度数据，只显示月份
+          const parts = labelText.split('-');
+          labelText = parts.length > 1 ? parts[1] : labelText;
+        }
+        ctx.fillText(labelText, x, canvasHeight - padding - 25);
+      });
+    }
+
+    ctx.draw();
   },
 
   noop() {

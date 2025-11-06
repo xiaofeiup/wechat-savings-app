@@ -80,7 +80,7 @@ Page({
     members: [],
     editingPlanId: '',
     form: {
-      ...defaultForm(),
+      ...defaultForm([]), // 显式传入空数组
       ownerIds: [] // 确保ownerIds是数组
     },
     periodLabels: periodOptions.map((item) => item.label),
@@ -134,25 +134,35 @@ Page({
       const defaultOwnerIds = members.map((member) => member._id);
 
       // 对于非编辑模式，默认选择所有成员；编辑模式下会在 applyEditingPlan 中设置
+      let nextForm = this.data.form;
       if (!this.data.editingPlanId) {
         const currentForm = this.data.form;
-        const nextForm = {
+        nextForm = {
           ...currentForm,
-          ownerIds: currentForm.ownerIds.length ? currentForm.ownerIds : defaultOwnerIds
+          ownerIds: Array.isArray(currentForm.ownerIds) && currentForm.ownerIds.length ? currentForm.ownerIds : defaultOwnerIds
         };
-        this.setData({
-          loading: false,
-          plans,
-          members,
-          form: nextForm
-        });
-      } else {
-        this.setData({
-          loading: false,
-          plans,
-          members
-        });
+        console.log('设置默认负责人:', nextForm.ownerIds);
       }
+
+      // 为每个成员计算选中状态
+      const membersWithChecked = members.map(member => ({
+        ...member,
+        checked: nextForm.ownerIds && nextForm.ownerIds.includes(member._id)
+      }));
+
+      console.log('成员列表与选中状态:', membersWithChecked);
+      console.log('当前ownerIds:', nextForm.ownerIds);
+
+      // 设置数据
+      this.setData({
+        loading: false,
+        plans,
+        members: membersWithChecked,
+        form: nextForm
+      }, () => {
+        console.log('初始化完成，最终form.ownerIds:', this.data.form.ownerIds);
+        console.log('最终members:', this.data.members);
+      });
 
       if (this.data.editingPlanId) {
         const targetPlan = plans.find((planItem) => planItem._id === this.data.editingPlanId);
@@ -229,8 +239,27 @@ Page({
 
   handleOwnerChange(event) {
     const ownerIds = event.detail.value || [];
+    console.log('负责人选择变更:', ownerIds);
+    console.log('当前form数据:', this.data.form);
+
+    // 更新form数据
+    const newForm = {
+      ...this.data.form,
+      ownerIds: ownerIds
+    };
+
+    // 更新成员的选中状态
+    const updatedMembers = this.data.members.map(member => ({
+      ...member,
+      checked: ownerIds.includes(member._id)
+    }));
+
     this.setData({
-      'form.ownerIds': ownerIds
+      form: newForm,
+      members: updatedMembers
+    }, () => {
+      console.log('setData完成，当前form.ownerIds:', this.data.form.ownerIds);
+      console.log('更新后的members选中状态:', this.data.members.map(m => ({id: m._id, name: m.displayName, checked: m.checked})));
     });
   },
 
@@ -268,7 +297,10 @@ Page({
   handleTagChange(event) {
     const tagIndex = Number(event.detail.value) || 0;
     this.setData({
-      'form.tagIndex': tagIndex
+      form: {
+        ...this.data.form,
+        tagIndex: tagIndex
+      }
     });
   },
 
@@ -334,9 +366,17 @@ Page({
 
   handleReset() {
     const defaultOwnerIds = this.data.members.map((member) => member._id);
+
+    // 更新成员的选中状态 - 重置时默认选择所有成员
+    const updatedMembers = this.data.members.map(member => ({
+      ...member,
+      checked: true
+    }));
+
     this.setData({
       form: defaultForm(defaultOwnerIds), // 重置时默认选择所有成员
-      editingPlanId: ''
+      editingPlanId: '',
+      members: updatedMembers
     });
 
     // 滚动到表单顶部
@@ -357,12 +397,27 @@ Page({
 
     // 确保 ownerIds 是数组格式，如果没有则默认为空数组
     let ownerIds = [];
+    console.log('原始plan.ownerIds:', plan.ownerIds, typeof plan.ownerIds);
+
     if (Array.isArray(plan.ownerIds)) {
       ownerIds = plan.ownerIds;
     } else if (plan.ownerIds) {
       // 如果是字符串或其他格式，尝试转换为数组
       ownerIds = [plan.ownerIds];
     }
+
+    // 如果还是空数组，使用所有成员作为默认值
+    if (ownerIds.length === 0) {
+      ownerIds = this.data.members.map(member => member._id);
+    }
+
+    console.log('编辑心愿设置负责人:', ownerIds);
+
+    // 更新成员的选中状态
+    const updatedMembers = this.data.members.map(member => ({
+      ...member,
+      checked: ownerIds.includes(member._id)
+    }));
 
     this.setData({
       editingPlanId: plan._id,
@@ -377,8 +432,11 @@ Page({
         periodicAmount: plan.periodicAmount || '',
         tagIndex,
         weight: plan.weight ? String(plan.weight) : '0'
-      }
+      },
+      members: updatedMembers
     });
+    console.log('编辑后的form:', this.data.form);
+    console.log('编辑后的members选中状态:', updatedMembers.map(m => ({id: m._id, name: m.displayName, checked: m.checked})));
 
     // 自动滚动到表单区域
     wx.pageScrollTo({

@@ -108,20 +108,13 @@ const getWeekNumber = (date) => {
 };
 
 const sumDeposits = (records) => {
-  const filteredRecords = records.filter(item => {
-    // 排除所有资金池内部转移
-    // 1. 明确标记的转移
-    if (item.isFundPoolTransfer === true) return false;
+  let total = 0;
 
-    // 2. 心愿调整转入资金池
-    if (item.depositType === 'pool' &&
-        item.note &&
-        item.note.includes('心愿') &&
-        item.note.includes('调整减少金额转入')) {
-      return false;
-    }
+  records.forEach(item => {
+    const amount = Number(item.amount || 0);
 
-    // 3. 从资金池注入到心愿/标签
+    // 排除的情况：从资金池注入心愿和从调整心愿已存的资金到资金池
+    // 1. 从资金池注入到心愿/标签
     if (item.depositType === 'fund_injection_to_plan' ||
         item.depositType === 'fund_injection' ||
         (item.note && (
@@ -129,23 +122,64 @@ const sumDeposits = (records) => {
           item.note.includes('注入到心愿') ||
           item.note.includes('注入到标签')
         ))) {
-      return false;
+      return; // 不纳入计算
     }
 
-    return true;
-  });
+    // 2. 心愿调整转入资金池
+    if (item.depositType === 'pool' &&
+        item.note &&
+        item.note.includes('心愿') &&
+        item.note.includes('调整减少金额转入')) {
+      return; // 不纳入计算
+    }
 
-  const total = filteredRecords.reduce((sum, item) => {
-    return sum + Number(item.amount || 0);
-  }, 0);
+    // 3. 明确标记的内部转移
+    if (item.isFundPoolTransfer === true) {
+      return; // 不纳入计算
+    }
+
+    // 包含的情况：
+    // 1. 存入到心愿 (正值)
+    // 2. 按标签分配 (正值)
+    // 3. 存入到资金池 (正值)
+    // 4. 从资金池管理转出的资金 (负值)
+    if (item.depositType === 'fund_withdrawal' ||
+        (item.note && item.note.includes('从资金池转出'))) {
+      // 资金池转出计为负值
+      total -= amount;
+    } else {
+      // 其他存入类型计为正值
+      total += amount;
+    }
+  });
 
   // 调试日志
   if (records.length > 0) {
-    console.log(`sumDeposits: 原始记录${records.length}条，过滤后${filteredRecords.length}条，总额${total}`);
-    // 调试：显示前几条记录
-    console.log('前5条记录:', filteredRecords.slice(0, 5).map(r => ({
+    const includedRecords = records.filter(item => {
+      // 排除条件（与上面逻辑一致）
+      if (item.depositType === 'fund_injection_to_plan' ||
+          item.depositType === 'fund_injection' ||
+          (item.note && (
+            item.note.includes('从资金池注入') ||
+            item.note.includes('注入到心愿') ||
+            item.note.includes('注入到标签')
+          ))) return false;
+
+      if (item.depositType === 'pool' &&
+          item.note &&
+          item.note.includes('心愿') &&
+          item.note.includes('调整减少金额转入')) return false;
+
+      if (item.isFundPoolTransfer === true) return false;
+
+      return true;
+    });
+
+    console.log(`sumDeposits: 原始记录${records.length}条，计入${includedRecords.length}条，总额${total}`);
+    console.log('计入记录示例:', includedRecords.slice(0, 5).map(r => ({
       amount: r.amount,
-      isFundPoolTransfer: r.isFundPoolTransfer,
+      depositType: r.depositType,
+      isWithdrawal: r.depositType === 'fund_withdrawal' || (r.note && r.note.includes('从资金池转出')),
       createdAt: r.createdAt,
       note: r.note
     })));
@@ -541,10 +575,30 @@ exports.main = async (event) => {
       console.log('=== 开始生成趋势数据 ===');
 
       // 调试：检查所有存款记录的分布
-      const validDepositsForDebug = totalAgg.data.filter(item => item.isFundPoolTransfer !== true);
+      const validDepositsForDebug = totalAgg.data.filter(item => {
+        // 使用与sumDeposits相同的过滤逻辑
+        if (item.depositType === 'fund_injection_to_plan' ||
+            item.depositType === 'fund_injection' ||
+            (item.note && (
+              item.note.includes('从资金池注入') ||
+              item.note.includes('注入到心愿') ||
+              item.note.includes('注入到标签')
+            ))) return false;
+
+        if (item.depositType === 'pool' &&
+            item.note &&
+            item.note.includes('心愿') &&
+            item.note.includes('调整减少金额转入')) return false;
+
+        if (item.isFundPoolTransfer === true) return false;
+
+        return true;
+      });
       console.log('🔍 有效存款记录分布:');
       validDepositsForDebug.forEach(deposit => {
-        console.log(`- ¥${deposit.amount} 在 ${dayjs(deposit.createdAt).format('YYYY-MM-DD HH:mm:ss')} (${deposit.note || '无备注'})`);
+        const isWithdrawal = deposit.depositType === 'fund_withdrawal' ||
+                           (deposit.note && deposit.note.includes('从资金池转出'));
+        console.log(`- ${isWithdrawal ? '-' : '+'}¥${deposit.amount} 在 ${dayjs(deposit.createdAt).format('YYYY-MM-DD HH:mm:ss')} (${deposit.note || '无备注'})`);
       });
 
       const weekly = buildSeries(totalAgg.data, 'week');
@@ -565,16 +619,39 @@ exports.main = async (event) => {
       const memberMap = new Map(members.map((item) => [item._id, item.displayName]));
       const recent = formatRecentDeposits(recentDeposits.data, memberMap);
 
-      // 在代码中计算成员贡献度 - 使用与累计统计相同的数据
+      // 在代码中计算成员贡献度 - 使用与累计统计相同的过滤逻辑
       const memberContributionMap = new Map();
-      const validDeposits = totalAgg.data.filter(item => item.isFundPoolTransfer !== true);
 
-      validDeposits.forEach(deposit => {
+      totalAgg.data.forEach(deposit => {
+        // 使用与sumDeposits相同的排除逻辑
+        // 排除：从资金池注入心愿和心愿调整转入资金池
+        if (deposit.depositType === 'fund_injection_to_plan' ||
+            deposit.depositType === 'fund_injection' ||
+            (deposit.note && (
+              deposit.note.includes('从资金池注入') ||
+              deposit.note.includes('注入到心愿') ||
+              deposit.note.includes('注入到标签')
+            ))) return;
+
+        if (deposit.depositType === 'pool' &&
+            deposit.note &&
+            deposit.note.includes('心愿') &&
+            deposit.note.includes('调整减少金额转入')) return;
+
+        if (deposit.isFundPoolTransfer === true) return;
+
         const memberId = deposit.memberId;
         const amount = Number(deposit.amount || 0);
+
         if (memberId && amount > 0) {
           const currentTotal = memberContributionMap.get(memberId) || 0;
-          memberContributionMap.set(memberId, currentTotal + amount);
+          // 资金池转出计为负值，其他计为正值
+          if (deposit.depositType === 'fund_withdrawal' ||
+              (deposit.note && deposit.note.includes('从资金池转出'))) {
+            memberContributionMap.set(memberId, currentTotal - amount);
+          } else {
+            memberContributionMap.set(memberId, currentTotal + amount);
+          }
         }
       });
 
@@ -653,8 +730,26 @@ exports.main = async (event) => {
         .limit(1000)
         .get();
 
-      // 在代码中过滤掉资金池内部转移
-      const filteredDeposits = depositsRes.data.filter(item => item.isFundPoolTransfer !== true);
+      // 在代码中过滤掉资金池内部转移 - 使用与sumDeposits相同的逻辑
+      const filteredDeposits = depositsRes.data.filter(item => {
+        // 排除：从资金池注入心愿和心愿调整转入资金池
+        if (item.depositType === 'fund_injection_to_plan' ||
+            item.depositType === 'fund_injection' ||
+            (item.note && (
+              item.note.includes('从资金池注入') ||
+              item.note.includes('注入到心愿') ||
+              item.note.includes('注入到标签')
+            ))) return false;
+
+        if (item.depositType === 'pool' &&
+            item.note &&
+            item.note.includes('心愿') &&
+            item.note.includes('调整减少金额转入')) return false;
+
+        if (item.isFundPoolTransfer === true) return false;
+
+        return true;
+      });
 
       console.log('找到存款记录数:', depositsRes.data.length);
       console.log('过滤后记录数:', filteredDeposits.length);

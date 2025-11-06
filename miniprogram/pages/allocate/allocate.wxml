@@ -100,9 +100,15 @@
                 <text class="log-user">{{item.memberName}} · {{item.createdAt}}</text>
               </view>
             </view>
-            <view class="log-allocation" wx:for="{{item.allocations}}" wx:key="planId" wx:for-item="allocation">
+            <!-- 存入心愿的分配明细 -->
+            <view class="log-allocation" wx:for="{{item.allocations}}" wx:key="planId" wx:for-item="allocation" wx:if="{{item.allocations && item.allocations.length > 0}}">
               <text>{{allocation.planName}}</text>
               <text>¥{{allocation.amount}}</text>
+            </view>
+            <!-- 存入资金池的明细 -->
+            <view class="log-allocation" wx:if="{{item.depositType === 'pool' && (!item.allocations || item.allocations.length === 0)}}">
+              <text>存入资金池</text>
+              <text>¥{{item.amount}}</text>
             </view>
           </view>
         </view>

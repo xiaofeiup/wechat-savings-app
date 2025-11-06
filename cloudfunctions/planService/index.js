@@ -755,15 +755,21 @@ exports.main = async (event) => {
         throw new Error('暂无心愿可分配');
       }
 
-      // 过滤出未完成的心愿
+      // 过滤出未完成且当前用户有负责权的心愿
       const uncompletedPlans = plans.filter(plan => {
         const target = Number(plan.targetAmount || 0);
         const current = Number(plan.currentAmount || 0);
-        return current < target;
+        const isUncompleted = current < target;
+
+        // 检查当前用户是否是心愿的负责人
+        const ownerIds = Array.isArray(plan.ownerIds) ? plan.ownerIds : [];
+        const isOwner = ownerIds.includes(member._id);
+
+        return isUncompleted && isOwner;
       });
 
       if (!uncompletedPlans.length) {
-        throw new Error('所有心愿已完成');
+        throw new Error('没有可分配的心愿（已完成或您不是负责人）');
       }
 
       let remaining = amount;
@@ -1119,15 +1125,21 @@ exports.main = async (event) => {
         throw new Error(`没有找到标签为"${tag}"的心愿`);
       }
 
-      // 计算未完成的心愿
+      // 计算未完成且当前用户有负责权的心愿
       const uncompletedPlans = taggedPlans.filter(plan => {
         const target = Number(plan.targetAmount || 0);
         const current = Number(plan.currentAmount || 0);
-        return current < target;
+        const isUncompleted = current < target;
+
+        // 检查当前用户是否是心愿的负责人
+        const ownerIds = Array.isArray(plan.ownerIds) ? plan.ownerIds : [];
+        const isOwner = ownerIds.includes(member._id);
+
+        return isUncompleted && isOwner;
       });
 
       if (uncompletedPlans.length === 0) {
-        throw new Error('该标签下的所有心愿都已完成');
+        throw new Error('该标签下没有可分配的心愿（已完成或您不是负责人）');
       }
 
       let remaining = amount;
@@ -1239,21 +1251,7 @@ exports.main = async (event) => {
       });
 
       try {
-        // 将金额加入资金池
-        const newBalance = await addToFundPool(
-          user.householdId,
-          amount,
-          note || '直接存入资金池',
-          'directDeposits'  // 指定为直接存入来源
-        );
-
-        console.log('✅ 成功存入资金池:', {
-          amount,
-          newBalance,
-          note
-        });
-
-        // 记录存款历史
+        // 直接记录存款历史
         await db.collection(COLLECTIONS.DEPOSITS).add({
           data: {
             householdId: user.householdId,
@@ -1263,9 +1261,19 @@ exports.main = async (event) => {
             tag,
             depositType: 'pool',
             allocations: [],
+            sourceType: 'directDeposits', // 记录来源类型
             isFundPoolTransfer: false, // 标记为直接存入，计入统计
             createdAt: getServerDate()
           }
+        });
+
+        // 获取资金池余额用于返回
+        const fundPool = await getFundPool(user.householdId);
+
+        console.log('✅ 成功存入资金池:', {
+          amount,
+          balance: fundPool.balance,
+          note
         });
 
         return {
@@ -1273,7 +1281,7 @@ exports.main = async (event) => {
           unallocated: 0,
           allocations: [],
           toPool: true,
-          newBalance
+          newBalance: fundPool.balance
         };
       } catch (error) {
         console.error('❌ 存入资金池失败:', {
@@ -1361,15 +1369,21 @@ exports.main = async (event) => {
         throw new Error('不支持的注入类型');
       }
 
-      // 按权重分配注入金额
+      // 按权重分配注入金额，只注入到当前用户负责的心愿
       const activeTargetPlans = targetPlans.filter(plan => {
         const target = Number(plan.targetAmount || 0);
         const current = Number(plan.currentAmount || 0);
-        return current < target && target > 0;
+        const isUncompleted = current < target && target > 0;
+
+        // 检查当前用户是否是心愿的负责人
+        const ownerIds = Array.isArray(plan.ownerIds) ? plan.ownerIds : [];
+        const isOwner = ownerIds.includes(member._id);
+
+        return isUncompleted && isOwner;
       });
 
       if (activeTargetPlans.length === 0) {
-        throw new Error('没有可注入的进行中心愿');
+        throw new Error('没有可注入的心愿（已完成或您不是负责人）');
       }
 
       const totalWeight = activeTargetPlans.reduce((sum, plan) => sum + Number(plan.weight || 0), 0);

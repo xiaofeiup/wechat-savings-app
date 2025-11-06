@@ -35,7 +35,7 @@
       <text class="label">负责人</text>
       <checkbox-group bindchange="handleOwnerChange">
         <label class="member-option" wx:for="{{members}}" wx:key="_id">
-          <checkbox value="{{item._id}}" checked="{{form.ownerIds && form.ownerIds.indexOf(item._id) !== -1}}" />
+          <checkbox value="{{item._id}}" checked="{{item.checked}}" />
           {{item.displayName}}（{{item.roleLabel}}）
         </label>
       </checkbox-group>

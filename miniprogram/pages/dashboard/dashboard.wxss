@@ -1,5 +1,8 @@
 .page {
   padding: 32rpx;
+  padding-bottom: 100rpx; /* 增加底部内边距确保可以滚动到最底部 */
+  min-height: 100vh; /* 确保页面最小高度 */
+  box-sizing: border-box;
 }
 
 .loading,
@@ -176,15 +179,90 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 24rpx 0;
+  padding: 12rpx;
   background: #fafbfc;
   border-radius: 12rpx;
-  margin: 16rpx 0;
+  margin: 12rpx 0;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 300rpx;
+}
+
+.chart-container:active {
+  transform: scale(0.98);
 }
 
 .trend-canvas {
   background: white;
   border-radius: 8rpx;
+  width: 100%;
+  max-width: 100%;
+}
+
+/* 全屏图表样式 */
+.fullscreen-chart-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.8);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 9999;
+  padding: 40rpx;
+  box-sizing: border-box;
+}
+
+.fullscreen-chart-container {
+  width: 100%;
+  height: 80vh;
+  background: #ffffff;
+  border-radius: 20rpx;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.fullscreen-chart-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 30rpx 40rpx;
+  border-bottom: 2rpx solid #f0f2f5;
+  flex-shrink: 0;
+}
+
+.fullscreen-chart-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #303133;
+}
+
+.close-chart-btn {
+  background: #f5f5f5;
+  color: #666666;
+  border: none;
+  font-size: 26rpx;
+}
+
+.close-chart-btn::after {
+  border: none;
+}
+
+.fullscreen-chart-scroll {
+  flex: 1;
+  padding: 40rpx;
+  background: #fafbfc;
+}
+
+.fullscreen-trend-canvas {
+  background: white;
+  border-radius: 12rpx;
+  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.1);
 }
 
 .contribution {
@@ -861,6 +939,7 @@
 /* 资金池操作样式 */
 .fund-operations {
   margin-top: 20rpx;
+  margin-bottom: 80rpx; /* 为自定义TabBar留出空间 */
   padding: 16rpx;
   background: #fff7e6;
   border-radius: 12rpx;
